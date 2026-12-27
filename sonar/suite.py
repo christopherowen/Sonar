@@ -177,12 +177,14 @@ def output_name(step: dict) -> str:
 def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, corpus: str | None = None,
         metadata: dict | None = None, log=print, model_evidence: dict | None = None,
         power: power_api.PowerWatch | None = None, machines: list[dict] | None = None,
-        startup: dict | None = None, longest: int | None = None, seats: int | None = None, resume: bool = False) -> dict:
+        startup: dict | None = None, longest: int | None = None, seats: int | None = None, resume: bool = False,
+        build: dict | None = None) -> dict:
     """Run every step through sonar's ``main`` and write ``suite.json``. ``power`` is a watch
     that is already reading; the caller closes it. ``machines`` says what each machine is
     (``machines.describe``), and ``startup`` how long this start took (``sonar startup``'s result).
     ``longest`` and ``seats`` are the engine's configured limits (``planned``). ``resume`` goes on
-    with a run that was cut short: the steps it finished are kept and the others run now."""
+    with a run that was cut short: the steps it finished are kept and the others run now. ``build``
+    says which engine and version this is (``site.described``), for the engine page."""
     out = Path(out_dir)
     before = interrupted(out, suite, label) if resume else None
     out.mkdir(parents=True, exist_ok=True)
@@ -208,6 +210,8 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
              "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "steps": []}
     if metadata is not None:
         index["metadata"] = metadata
+    if build:
+        index["build"] = build
     if machines:
         index["machines"] = machines
     if startup:
@@ -218,6 +222,8 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
     if before:
         if before["limits"] != limits:
             raise ValueError(f"{out}: the engine's limits were {before['limits']} and are now {limits}")
+        if before.get("build") != build:
+            raise ValueError(f"{out}: that run was of {before.get('build')}, and this is {build}")
         now = {key: index[key] for key in ("started_utc", "machines", "startup", "power") if key in index}
         index = before | {"continued": [*before.get("continued", []), now | {"steps_before": len(before["steps"])}]}
     opened = time.monotonic()

@@ -248,6 +248,21 @@ class SiteTest(unittest.TestCase):
         self.write("lineups/first/alpha.json", made)
         site.assemble(self.root)
 
+    def test_a_run_for_the_page_says_what_it_measured_before_it_starts(self):
+        told = {"engine": "alpha", "version": "v2", "seats": 4, "machines": ["local"]}
+        self.assertEqual(site.described(**told, released=False, weights="Model-1017", missing=["computer=Pictures are off."]),
+                         {"engine": "alpha", "version": "v2", "released": False, "seats": 4, "weights": "Model-1017",
+                          "missing": {"computer": "Pictures are off."}})
+        nothing = {"engine": None, "version": None, "seats": 4, "machines": []}
+        self.assertIsNone(site.described(**nothing))
+        for wrong, why in ((told | {"seats": None, "machines": []}, "also needs --seats, --node"), (told | {"engine": "Alpha 1"}, "engine's id"),
+                           (told | {"missing": ["pictures=off"]}, "NAME one of"), (told | {"missing": ["computer="]}, "NAME=REASON"),
+                           (nothing | {"weights": "Model-1017"}, "name its --engine too"), (nothing | {"released": False}, "name its --engine too")):
+            with self.assertRaisesRegex(site.SiteError, why):
+                site.described(**wrong)
+        with self.assertRaisesRegex(SystemExit, "also needs --engine-version, --seats, --node"):  # before anything is asked of the server
+            cli.main(["suite", "http://127.0.0.1:9", "--suite", str(REPOSITORY / "site/suite.json"), "--out", "unused", "--engine", "alpha"])
+
     def test_a_full_engine_shows_its_limit_and_a_broken_one_nothing(self):
         def step(name: str, turned: int, failed: int, **args) -> dict:
             rate = {"rate": args["rate"]} if "rate" in args else {"concurrency": args["concurrency"]}
@@ -260,8 +275,9 @@ class SiteTest(unittest.TestCase):
 
         folder = self.root.parent / "start"
         steps = [step("c8", 0, 0, concurrency=8), step("c16", 20, 20, concurrency=16), step("busy", 25, 25, mode="poisson", rate=1)]
-        made = lambda: self.write("suite.json", {"schema": "sonar-suite/1", "suite_sha256": "0", "started_utc": "2026-12-27T09:00:00+00:00", "machines": [SPARK], "suite": {"name": "s", "steps": steps}, "steps": steps}, root=folder) or \
-            site.import_suite([folder], engine="alpha", version="v2", seats=8, released=True, missing={key: "not run" for key in site.METRICS if key not in given})
+        made = lambda: self.write("suite.json", {"schema": "sonar-suite/1", "suite_sha256": "0", "started_utc": "2026-12-27T09:00:00+00:00", "machines": [SPARK], "suite": {"name": "s", "steps": steps}, "steps": steps,
+            "build": {"engine": "alpha", "version": "v2", "seats": 8, "released": True, "missing": {key: "not run" for key in site.METRICS if key not in given}}}, root=folder) or \
+            site.from_runs([folder])
         given = ("steady", "mixed")
         entry = made()
         self.assertEqual((entry["limits"]["steady"], entry["metrics"]["steady"]["group"]), ([16], {"8": [5.0, 5.0, 5.0]}))

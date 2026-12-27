@@ -140,11 +140,14 @@ engines that serve DeepSeek's published weights with DeepSeek's own arithmetic. 
   document that shows each claim: the weights, the math and every setup it is listed on (`setups`).
   `python3 -m sonar site versions` refreshes the versions from GitHub releases. An engine that
   publishes no releases (no `releases` key) is updated by hand.
-- `lineups/ID/lineup.json` and one JSON file for each engine beside it: one session's conditions,
-  and what each engine measured in it. A chart draws one line-up only, so its points share the
-  hardware, the client and the prompts. A line-up may hold several versions of one engine, each in
-  its own file (`ENGINE.json`, `ENGINE@VERSION.json`). They share the engine's colour, and the page
+- `lineups/ID/lineup.json`: one session's conditions. A chart draws one line-up only, so its points
+  share the hardware, the client and the prompts.
+- `lineups/ID/RUN/`: the folder `sonar suite` wrote for one start of an engine, as it is. The build
+  works out every figure from these files, so there is nothing to convert, and anyone can check a
+  figure against the requests behind it. Runs of the same version of an engine count as its starts.
+  A line-up may hold several versions of one engine. They share the engine's colour, and the page
   shows the newest until the reader turns on the others.
+- `lineups/ID/*.json`: records of results that Sonar didn't measure itself.
 - `checks/`: checks that fit one model only, such as DeepSeek's start-token noise. Each has its
   own `VERSION`.
 - `traces/`: one forward pass of an engine on every Spark, and `kernels.json`, which sorts each
@@ -168,11 +171,16 @@ its tests answer:
 
 The page counts how many tests of each category gave a result. It gives no overall score.
 
-A record says whether its build is released. Unreleased builds are left out unless the page is
-built with `--private`; keep their records outside Git (`results/` is ignored) and pass the
-folder with `--extra`. A metric without a result needs a reason, which the page shows.
-A version that serves another model than the page is about, such as last month's weights, is imported
+A run says itself which build it measured (`--engine ID --engine-version V --seats N`). With
+`--unreleased` it is left out unless the page is built with `--private`; keep such runs outside Git
+(`results/` is ignored) and pass the folder that holds their line-ups with `--extra`. A metric without a result
+needs a reason, which the page shows. Sonar gives it where it can tell. Otherwise add `--missing NAME=REASON`,
+or write it into the run's `suite.json` afterwards (`"build": {"missing": {"NAME": "REASON"}}`).
+A version that serves another model than the page is about, such as last month's weights, is measured
 with `--weights NAME`: the page says so and leaves its prompt score out of the comparison.
+
+Runs in `site/` are public. The build stops when one of their files names a home folder, a private
+address or a server other than localhost, so run Sonar on the machine it asks, or through a tunnel.
 
 To measure an engine, start it twice and run `site/suite.json` on each start. Restart the machines
 before each, and start the engine once before the first, so that one-time work isn't counted. Every engine can be
@@ -180,30 +188,30 @@ asked for all of it; one without tools, pictures or log-probabilities gets a rea
 figure. Expect about two hours each on four DGX Sparks: an hour is fixed, and half an hour goes
 into reading 8 million tokens for `returning`. On one Spark run `site/suite-one-spark.json` instead,
 which ends within 30 minutes: one text read once, up to the engine's limit, answers all the questions about
-long prompts (`climb`), and it stops at 16 streams, the most any engine runs on one Spark. `site import` also takes a single start. Name every Spark with `--power-node`, or with `--node` to leave power
+long prompts (`climb`), and it stops at 16 streams, the most any engine runs on one Spark. A single start is enough for a result. Name every Spark with `--power-node`, or with `--node` to leave power
 out: the suite then records each one's model, kernel, NVIDIA driver, DGX OS and firmware, which the
-page shows beside the results. `site import` needs them, and refuses two starts that differ. Then
-make one record from both:
+page shows beside the results. The page needs them, and refuses two starts that differ. Write each
+start straight into its line-up, and build the page:
 
 ```sh
 python3 -m sonar startup http://127.0.0.1:8000 --start "COMMAND THAT STARTS IT" --output one.json \
   --node spark-1 --node spark-2
-python3 -m sonar suite http://127.0.0.1:8000 --suite site/suite.json --out runs/one --startup one.json \
-  --power-node spark-1 --power-node spark-2 --seats N
-python3 -m sonar site import runs/one runs/two \
-  --engine ID --engine-version V --seats N --output FILE
+python3 -m sonar suite http://127.0.0.1:8000 --suite site/suite.json --startup one.json \
+  --power-node spark-1 --power-node spark-2 --engine ID --engine-version V --seats N \
+  --out site/lineups/LINEUP/one
+python3 -m sonar site build
 ```
 
-A step in which anything failed gives no figure, only a reason (`--missing NAME=REASON`). An engine
+A step in which anything failed gives no figure, only a reason. An engine
 that turned requests away because it was full (HTTP 429 or 503) is the exception: the page shows
-the load at which it did. The line-up's `lineup.json` lists the tests it holds under `metrics`.
+the load at which it did.
 
-A record says which version of each test, with which settings, gave each figure (`tests`). A chart
+A result says which version of each test, with which settings, gave each figure (`tests`). A chart
 only shows records that agree on the steps they share, so a suite can gain a step without
 invalidating anything, while a changed test starts afresh. Where records differ, the version most
 of them share stays (the newest, if none leads), and the page says why the others are missing.
 
-`site import` also converts a SparkModelBench Protocol 5 result (one folder). It reads only the
+`site import` makes a record from a SparkModelBench Protocol 5 result (one folder). It reads only the
 tests whose first version counted correctly, so pacing, long-prompt interference, determinism and
 stock sampling stay out.
 

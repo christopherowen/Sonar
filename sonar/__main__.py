@@ -335,6 +335,11 @@ def command_stall(args: argparse.Namespace) -> int:
 
 def command_suite(args: argparse.Namespace) -> int:
     definition = suite.load(args.suite)
+    try:
+        build = site.described(engine=args.engine, version=args.engine_version, seats=args.seats, machines=[*args.node, *args.power_node],
+                               released=not args.unreleased, weights=args.weights, missing=args.missing)
+    except site.SiteError as error:
+        raise SystemExit(f"sonar suite: {error}") from error
     if args.resume:
         try:
             suite.interrupted(Path(args.out), definition, args.label)
@@ -386,7 +391,7 @@ def command_suite(args: argparse.Namespace) -> int:
                          "'sudo python3 sonar/power_sensor.py on' turns on the whole machine's sensor")
         index = suite.run(main, args.url, definition, args.out, label=args.label, corpus=args.corpus,
                           metadata=metadata, log=progress, model_evidence=model_evidence.from_environment(), startup=started_up,
-                          longest=args.longest, seats=args.seats, resume=args.resume, **options, **described)
+                          longest=args.longest, seats=args.seats, resume=args.resume, build=build, **options, **described)
     finally:
         if options:
             watch.close()
@@ -552,6 +557,15 @@ def build_parser() -> argparse.ArgumentParser:
                             "nothing longer is tried")
     fixed.add_argument("--seats", type=int, metavar="N",
                        help="requests the engine is configured to run at once; one closed loop above that is run, not every one")
+    fixed.add_argument("--engine", metavar="ID",
+                       help="make this a run for the engine page: the engine's id in engines.json. The run then says itself which "
+                            "build it measured, and its folder can go straight into the page's lineups/ID/")
+    fixed.add_argument("--engine-version", metavar="VERSION", help="with --engine: the version being measured")
+    fixed.add_argument("--unreleased", action="store_true", help="with --engine: the build is not a release, so it stays off the public page")
+    fixed.add_argument("--weights", metavar="NAME",
+                       help="with --engine: the model it serves, when that is not the one the page is about, such as an older one")
+    fixed.add_argument("--missing", action="append", default=[], metavar="NAME=REASON",
+                       help="with --engine: why the page has no figure for a test, when the engine can't say so itself (repeat)")
     fixed.add_argument("--resume", action="store_true",
                        help="go on with a run that was cut short, in the same --out: the steps it finished are kept, the others run now")
     fixed.add_argument("--power-node", action="append", default=[], metavar="MACHINE",

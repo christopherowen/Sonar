@@ -4,14 +4,15 @@
 
 - ``engines.json``: the engines that qualify, why, the setups each one runs on, and its current version;
 - ``lineups/ID/lineup.json``: one set of conditions (hardware, client, date), and
-- ``lineups/ID/*.json``: what one version of one engine measured in them, and on which machines;
+- ``lineups/ID/RUN/``: the folder ``sonar suite`` wrote for one start of an engine in them. The
+  build works out every figure from these files; runs of one version are its starts;
+- ``lineups/ID/*.json``: records of results that aren't Sonar's own runs;
 - ``traces/*.json``: one forward pass of an engine on every Spark (``sonar trace``).
 
 A chart only ever draws one line-up, so every point on it shares the hardware, the client
 and the prompts. A record measured on an unreleased build (``released`` false) is left out
 unless the page is built with ``--private``. ``sonar site versions`` refreshes the current
-versions from GitHub; ``sonar site import`` makes a record from Sonar's own suite runs
-(``site/suite.json``) or from a SparkModelBench Protocol 5 result.
+versions from GitHub; ``sonar site import`` makes a record from a SparkModelBench Protocol 5 result.
 """
 
 import argparse
@@ -34,6 +35,7 @@ from .machines import NEEDED
 ENGINES = "sonar-site-engines/2"
 LINEUP = "sonar-site-lineup/1"
 RECORD = "sonar-site-record/1"
+RUN = "sonar-suite/1"
 TRACE = passes.SCHEMA
 PAGE = Path(__file__).resolve().parent / "page"
 SLOTS = 16  # eight colours, each with a round mark and then with a diamond: an engine keeps its own
@@ -60,6 +62,9 @@ SUITE = tuple(metric for metric in METRICS if metric not in ("nll", "arrivals", 
 SPARKS = {shape: count for shape, _, count, _ in SHAPES}
 _ID = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
 _MARK = re.compile(r"/\*SONAR:(STYLE|DATA|SCRIPT)\*/")
+# What a run's files must not say once they are public: a home folder, a private address, or a server by its name.
+_OWN = re.compile(r"""/(?:home|Users)/[^/"\s]+|\b(?:10\.\d+|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d+\.\d+\b"""
+                  r"""|(?<="url": ")https?://(?!127\.0\.0\.1[:/"]|localhost[:/"]|\[::1\])[^"]+""")
 
 
 class SiteError(ValueError):
@@ -199,9 +204,58 @@ def _ages(records: list[dict], current: str) -> None:
         record["age"] = order.index(record["version"])
 
 
+def described(*, engine: str | None, version: str | None, seats: int | None, machines: list, released: bool = True,
+              weights: str | None = None, missing: list[str] = ()) -> dict | None:
+    """What the page needs to know about a run that no test can tell, checked before the first step.
+    ``sonar suite`` keeps it in ``suite.json`` as ``build``. None: the run isn't for the page."""
+    if engine is None:
+        if version or weights or missing or not released:
+            raise SiteError("--engine-version, --unreleased, --weights and --missing describe a run for the engine page; name its --engine too")
+        return None
+    if lacking := [option for option, value in (("--engine-version", version), ("--seats", seats), ("--node", machines)) if not value]:
+        raise SiteError(f"a run for the engine page also needs {', '.join(lacking)}")
+    if not _ID.match(engine):
+        raise SiteError(f"--engine takes the engine's id in engines.json, not {engine!r}")
+    build = {"engine": engine, "version": version, "released": released, "seats": seats}
+    return build | ({"weights": weights} if weights else {}) | ({"missing": _reasons(missing)} if missing else {})
+
+
+def _reasons(items: list[str]) -> dict[str, str]:
+    reasons = {}
+    for item in items:
+        name, _, reason = item.partition("=")
+        if name not in METRICS or not reason.strip():
+            raise SiteError(f"--missing takes NAME=REASON, NAME one of {', '.join(METRICS)}")
+        reasons[name] = reason.strip()
+    return reasons
+
+
+def _records(folders: list[Path]) -> tuple[list[tuple[Path, dict]], bool]:
+    """A line-up's records, each with where it comes from: one for every build whose runs lie in
+    ``folders``, and those kept as files. Also whether there are any runs."""
+    builds: dict[tuple[str, str], list[tuple[str, Path]]] = {}
+    for path in (path for folder in folders for path in sorted(folder.glob("*/suite.json"))):
+        index = _read(path, RUN)
+        build = index.get("build") or {}
+        _need(build, ("engine", "version", "seats"), f"{path}: build (sonar suite --engine)")
+        builds.setdefault((build["engine"], _plain(build["version"])), []).append((index["started_utc"], path.parent))
+    records = [(starts[0][1], from_runs([folder for _, folder in starts])) for starts in map(sorted, builds.values())]
+    files = [file for folder in folders for file in sorted(folder.glob("*.json")) if file.name != "lineup.json"]
+    return records + [(file, _read(file, RECORD)) for file in files], bool(builds)
+
+
+def _fit_to_publish(folder: Path) -> None:
+    """A run in the page's own folder is public with it, so none of its files may name whose machine it was."""
+    for file in sorted(folder.glob("*/*")):
+        opened = gzip.open if file.suffix == ".gz" else open
+        with opened(file, "rt", encoding="utf-8") as stream:
+            if found := _OWN.search(stream.read()):
+                raise SiteError(f"{file}: says {found.group()!r}, which would be public; replace it, or keep the run outside and pass its folder with --extra")
+
+
 def load_lineups(root: Path, setups: dict, extra: Path | None = None) -> list[dict]:
     """Every line-up with its records, newest first. ``setups`` are each engine's. ``extra`` is a second
-    lineups folder (records kept out of the repository) merged into the first by line-up id."""
+    lineups folder (runs and records kept out of the repository) merged into the first by line-up id."""
     lineups = []
     for path in sorted((root / "lineups").glob("*/lineup.json")):
         lineup = _read(path, LINEUP)
@@ -209,13 +263,15 @@ def load_lineups(root: Path, setups: dict, extra: Path | None = None) -> list[di
         if lineup["shape"] not in SPARKS:
             raise SiteError(f"{path}: shape must be one of {', '.join(SPARKS)}")
         lineup["id"] = path.parent.name
-        expected = lineup.setdefault("metrics", list(PROTOCOL5))
+        _fit_to_publish(path.parent)
+        records, runs = _records([path.parent] + ([extra / path.parent.name] if extra else []))
+        # Runs say themselves which tests their suite has; a record from elsewhere is held to a full list.
+        expected = lineup.setdefault("metrics", [metric for metric in METRICS if any(metric in record["metrics"] or metric in record["missing"]
+                                                                                     for _, record in records)] if runs else list(PROTOCOL5))
         if set(expected) - set(METRICS):
             raise SiteError(f"{path}: unknown metrics {', '.join(sorted(set(expected) - set(METRICS)))}")
-        folders = [path.parent] + ([extra / path.parent.name] if extra else [])
         lineup["records"] = []
-        for file in (f for folder in folders for f in sorted(folder.glob("*.json")) if f.name != "lineup.json"):
-            record = _read(file, RECORD)
+        for file, record in records:
             _need(record, ("engine", "version", "seats", "metrics", "tests"), file)
             _known(record["engine"], lineup["shape"], setups, file)
             if any(r["engine"] == record["engine"] and _same_version(r["version"], record["version"]) for r in lineup["records"]):
@@ -276,8 +332,12 @@ def load_traces(root: Path, setups: dict, extra: Path | None = None) -> list[dic
     return sorted(traces, key=lambda trace: (trace["what"] != "write", trace.get("streams") or trace.get("tokens")))
 
 
+def _plain(version: str) -> str:
+    return version.strip().lower().lstrip("v")
+
+
 def _same_version(a: str, b: str) -> bool:
-    return a.strip().lower().lstrip("v") == b.strip().lower().lstrip("v")
+    return _plain(a) == _plain(b)
 
 
 def assemble(root: Path, *, private: bool = False, extra: Path | None = None) -> dict:
@@ -460,19 +520,27 @@ def _same_answers(levels: list[list[dict]], start: int) -> list[str]:
     return ["same" if said[question] == alone[question] else "answer changed" for said in busier for question in alone if question in said]
 
 
-def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, released: bool,
-                 missing: dict[str, str], weights: str | None = None) -> dict:
-    """A record from Sonar suite runs of one build, one folder for each start of the server.
+def from_runs(folders: list[Path]) -> dict:
+    """What one build measured, from the folders ``sonar suite`` wrote, one for each start of the server.
 
+    Each says which build it was (``build``, see ``described``), and may give the reason why a
+    metric is absent, which also drops a reading that isn't the engine's.
     A step in which anything failed gives no figure: part of a test is another test. The one
     exception is an engine that was full and said so. That is its limit, and is shown as such."""
     runs = []
     for folder in folders:
-        index = _read(folder / "suite.json", "sonar-suite/1")
+        index = _read(folder / "suite.json", RUN)
         asked = {step["id"]: step.get("args") or {} for step in index["suite"]["steps"]}
         runs.append((folder, index | {"steps": [step | {"args": asked[step["id"]]} for step in index["steps"]]}))
     if len({index["suite_sha256"] for _, index in runs}) != 1:
         raise SiteError(f"{folders[0]}: the starts ran different suites")
+    if len({index["started_utc"] for _, index in runs}) != len(runs):
+        raise SiteError(f"{folders[0]}: the same start is there twice")
+    builds = [index["build"] for _, index in runs]
+    build = {key: value for key, value in builds[0].items() if key != "missing"}
+    if any({key: value for key, value in other.items() if key != "missing"} != build for other in builds):
+        raise SiteError(f"{folders[0]}: the starts describe their build differently (version, seats, release or weights)")
+    missing = {name: reason for other in reversed(builds) for name, reason in (other.get("missing") or {}).items()}
     tests: dict[str, dict[str, str]] = {}
     problems: dict[str, list[str]] = {}
     metrics: dict = {}
@@ -718,21 +786,19 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
     without = [f"{name} ({'; '.join(problems.get(name) or [absent])})" for name in SUITE
                if name not in metrics and name not in missing and name not in elsewhere]
     if without:
-        raise SiteError(f"{folders[0]}: no {', '.join(without)}; give the reason with --missing NAME=REASON")
+        raise SiteError(f"{folders[0]}: no {', '.join(without)}; give the reason in its suite.json, under build: missing")
     index = runs[0][1]
     if not index.get("machines"):
         raise SiteError(f"{folders[0]}: doesn't say what the machines were; run the suite with --node for every Spark")
     if any(run.get("machines") != index["machines"] for _, run in runs):
         raise SiteError(f"{folders[0]}: the starts ran on machines with different models, kernels or drivers; measure both on the same")
     energies = [step["energy"] for _, run in runs for step in run["steps"] if step.get("energy")]
-    record = {"schema": RECORD, "engine": engine, "version": version, "released": released, "seats": seats,
+    record = {"schema": RECORD, **build,
               "starts": len(runs), "started_utc": [run["started_utc"] for _, run in runs],
               "sonar": ", ".join(sorted({(run.get("tool") or {}).get("version") or "before 1.2.0" for _, run in runs})),
               "suite": {"name": index["suite"]["name"], "sha256": index["suite_sha256"]}, "machines": index["machines"],
               "tests": {metric: tests[metric] for metric in sorted(metrics)}, "setup": setup, "limits": limits,
               "metrics": metrics, "missing": dict(sorted(missing.items()))}
-    if weights:
-        record["weights"] = weights
     if any(run.get("continued") for _, run in runs):
         record["continued"] = True
     if reach:
@@ -767,21 +833,11 @@ def command_versions(args: argparse.Namespace) -> int:
 
 
 def command_import(args: argparse.Namespace) -> int:
-    missing = {}
-    for item in args.missing:
-        name, sep, reason = item.partition("=")
-        if name not in METRICS or not sep or not reason.strip():
-            raise SystemExit(f"--missing takes NAME=REASON, NAME one of {', '.join(METRICS)}")
-        missing[name] = reason.strip()
-    options = {"engine": args.engine, "version": args.engine_version, "seats": args.seats,
-               "released": not args.unreleased, "missing": missing}
-    folders = [Path(folder) for folder in args.result]
-    if (folders[0] / "suite.json").exists():
-        record = import_suite(folders, **options, weights=args.weights)
-    elif len(folders) == 1:
-        record = import_protocol5(folders[0], **options)
-    else:
-        raise SiteError("a Protocol 5 result is one folder")
+    folder = Path(args.result)
+    if (folder / "suite.json").exists():
+        raise SiteError(f"{folder} is a run of sonar suite, which needs no import: put the folder in lineups/ID/")
+    record = import_protocol5(folder, engine=args.engine, version=args.engine_version, seats=args.seats,
+                              released=not args.unreleased, missing=_reasons(args.missing))
     from .__main__ import write_json  # the command line imports this module
     write_json(args.output, record)
     print(json.dumps({"summary": "sonar site import", "engine": args.engine, "version": args.engine_version,
@@ -804,21 +860,19 @@ def add_parser(sub) -> None:
     build = actions.add_parser("build", help="write the page as one HTML file")
     build.add_argument("--root", default="site", help="folder holding engines.json and lineups/")
     build.add_argument("--out", default="dist/index.html")
-    build.add_argument("--extra", metavar="DIR", help="more records, in the same layout as lineups/, and more passes in its traces/ (kept out of Git)")
+    build.add_argument("--extra", metavar="DIR", help="more runs and records, in the same layout as lineups/, and more passes in its traces/ (kept out of Git)")
     build.add_argument("--private", action="store_true",
                        help="include unreleased builds and mark the page as not for publishing")
     build.set_defaults(func=_guarded(command_build))
     versions = actions.add_parser("versions", help="set each engine's current version from its GitHub releases")
     versions.add_argument("--root", default="site")
     versions.set_defaults(func=_guarded(command_versions))
-    convert = actions.add_parser("import", help="make a record from suite runs, or from a SparkModelBench Protocol 5 result")
-    convert.add_argument("result", nargs="+", help="Sonar suite folders, one for each start of the server; or one "
-                                                   "Protocol 5 folder (result.json and its side files)")
+    convert = actions.add_parser("import", help="make a record from a SparkModelBench Protocol 5 result (Sonar's own runs need none)")
+    convert.add_argument("result", help="its folder (result.json and its side files)")
     convert.add_argument("--engine", required=True, help="its id in engines.json")
     convert.add_argument("--engine-version", required=True)
     convert.add_argument("--seats", type=int, required=True, help="requests the server was started to run at once")
     convert.add_argument("--unreleased", action="store_true", help="the build is not a release")
-    convert.add_argument("--weights", metavar="NAME", help="the model it serves, when that is not the one the page is about, such as an older one")
     convert.add_argument("--missing", action="append", default=[], metavar="NAME=REASON",
                          help="why a metric is absent (repeat; it also drops a reading that is not the engine's)")
     convert.add_argument("--output", required=True)

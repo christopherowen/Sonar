@@ -7,6 +7,7 @@ import copy
 import io
 import json
 import re
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,6 +31,7 @@ SHORT = {"api": {"context": 3000}, **{f"c{n}": CLOSED for n in (1, 4, 8, 16, 32,
          "rewrite": {"rounds": 2}, "repeatability": {"prompts": 1, "long_prompts": 1, "batch": 3, "long_tokens": 900, "prefix_tokens": 900,
                                                      "tail_tokens": 500, "max_tokens": 8},
          "returning": {"conversations": 4, "tokens": 2048, "again": 2, "max_tokens": 4}}
+BUILD = {"engine": "alpha", "version": "v2", "released": True, "seats": 8}  # what the page is told about a run
 OFF = {"chat_template_kwargs": {"thinking": False, "enable_thinking": False}}
 ON = {"chat_template_kwargs": {"thinking": True, "enable_thinking": True}, "reasoning_effort": "low"}
 
@@ -65,9 +67,9 @@ class LineupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             folder = Path(tmp) / "one"
             with PlainServer(scores="echo") as server:
-                index = suite.run(cli.main, server.url, definition, str(folder), machines=[SPARK])
+                index = suite.run(cli.main, server.url, definition, str(folder), machines=[SPARK], build=BUILD)
             self.assertEqual([(step["exit"], step.get("out_of_time")) for step in index["steps"]], [(0, None), (None, True)])
-            made = site.import_suite([folder], engine="alpha", version="v2", seats=1, released=True, missing={})
+            made = site.from_runs([folder])
         self.assertEqual((set(made["metrics"]), set(made["missing"]), made["starts"]), ({"score"}, {"api", "startup", "energy"}, 1))
         self.assertEqual(made["missing"]["api"], "There was no time left for it: this engine needed 0 of the 1.66667 minutes for the tests before it.")
 
@@ -80,7 +82,8 @@ class LineupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             tmp = Path(tmp)
             (tmp / "suite.json").write_text(json.dumps(definition))
-            folders = [tmp / "one", tmp / "two"]
+            root = tmp / "site"
+            folders = [root / "lineups/new" / name for name in ("one", "two")]  # where the page looks for runs
 
             def start(folder: Path) -> tuple[int, set]:
                 with PlainServer(whole=Model(words), read_tps=400000, scores="echo", model="deepseek-v4.1-flash", refuses_over=20000) as server:
@@ -90,27 +93,28 @@ class LineupTest(unittest.TestCase):
                     self.assertEqual(code, 0)
                     # One API check asks for text completions; counters are read only where a server has them.
                     self.assertEqual(paths - {"/v1/chat/completions", "/v1/models"}, {"/v1/completions", "/metrics"})
-            options = {"engine": "alpha", "version": "v2", "seats": 8, "released": True}
-            with self.assertRaisesRegex(site.SiteError, "run the suite with --node for every Spark"):
-                site.import_suite(folders, missing={}, **options)
 
             def change(folder: Path, **more) -> dict:
                 index = json.loads((folder / "suite.json").read_text()) | more
                 (folder / "suite.json").write_text(json.dumps(index))
                 return index
+            for hour, folder in enumerate(folders):
+                change(folder, build=BUILD, started_utc=f"2026-12-28T0{hour}:00:00+00:00")
+            with self.assertRaisesRegex(site.SiteError, "run the suite with --node for every Spark"):
+                site.from_runs(folders)
             change(folders[0], machines=[SPARK] * 4)
             change(folders[1], machines=[SPARK] * 3 + [SPARK | {"driver": "590.1"}])
             with self.assertRaisesRegex(site.SiteError, "different models, kernels or drivers"):
-                site.import_suite(folders, missing={}, **options)
+                site.from_runs(folders)
             change(folders[1], machines=[SPARK] * 4)
-            made = site.import_suite(folders, missing={}, **options)
+            made = site.from_runs(folders)
             self.assertEqual(set(made["metrics"]) | set(made["missing"]), set(site.SUITE))
             self.assertEqual((list(made["missing"]), made["starts"]), (["energy", "startup"], 2))
             took = lambda seconds: {"schema": "sonar-startup/1", "test": "startup/1", "summary": {
                 "listed_s": seconds - 1, "first_token_s": seconds, "up_s": [90.0] * 4, "restarted": True, "error": None}}
             for folder, seconds in zip(folders, (40.0, 44.0)):
                 change(folder, startup=took(seconds))
-            made = site.import_suite(folders, missing={}, **options)
+            made = site.from_runs(folders)
             self.assertEqual((made["metrics"]["startup"], made["tests"]["startup"], made["setup"]["startup"]),
                              ({"listed_s": [41.0, 39.0, 43.0], "first_token_s": [42.0, 40.0, 44.0]}, {"startup": "startup/1"}, {"restarted": True}))
             self.assertEqual({key: list(points) for key, points in made["metrics"]["steady"].items()}, {key: ["1", "16", "64"] for key in ("group", "each")})
@@ -130,7 +134,7 @@ class LineupTest(unittest.TestCase):
             index = json.loads(kept)
             index["steps"] = [step | ({"exit": None, "left_out": "arrivals-half ended behind"} if step["id"] == "arrivals-one" else {}) for step in index["steps"]]
             (folders[1] / "suite.json").write_text(json.dumps(index))
-            slower = site.import_suite(folders, missing={}, **options)
+            slower = site.from_runs(folders)
             self.assertEqual((list(slower["metrics"]["mixed"]["met_pct"]), slower["limits"]["mixed"], set(slower["tests"]["mixed"])),
                              (["15", "20"], [25], {"arrivals-quarter", "arrivals-half"}))
             (folders[1] / "suite.json").write_text(kept)
@@ -143,19 +147,20 @@ class LineupTest(unittest.TestCase):
                     for step in index["steps"]:
                         step["energy"] = {"max_gpu_c": 60 + number, "thermal_slowdown_s": 0.0, "joules_per_1k_output_tokens": 1000.0 * number}
                     (folder / "suite.json").write_text(json.dumps(index))
-                made = site.import_suite(folders, missing={}, **options)
+                made = site.from_runs(folders)
                 self.assertEqual("energy" in made["metrics"], drawn)
             self.assertEqual((made["metrics"]["energy"]["16"], made["heat"]["max_gpu_c"]), ([1500.0, 1000.0, 2000.0], 62))
 
-            root = tmp / "site"
-            (root / "lineups/new").mkdir(parents=True)
+            # The page is built from the two folders as they are: nothing is made of them by hand first.
             (root / "engines.json").write_text(json.dumps({"schema": site.ENGINES, "model": {"name": "Model"}, "rules": ["one"],
                                                            "engines": [engine("alpha", 1), engine("beta", 2)]}))
             (root / "lineups/new/lineup.json").write_text(json.dumps({
                 "schema": site.LINEUP, "title": "New", "date": "2026-12-28", "shape": "tp4-ring", "hardware": "four", "client": "one", "runs": 2,
-                "source": "https://example.test", "tool": "Sonar", "notes": [], "metrics": list(site.SUITE)}))
-            (root / "lineups/new/alpha.json").write_text(json.dumps(made))
-            self.assertEqual(site.assemble(root)["engines"][0]["on"]["tp4-ring"]["state"], "current")
+                "source": "https://example.test", "tool": "Sonar", "notes": []}))
+            data = site.assemble(root)
+            self.assertEqual((data["engines"][0]["on"]["tp4-ring"]["state"], data["lineups"][0]["metrics"]), ("current", list(site.SUITE)))
+            drawn = {key: value for key, value in data["lineups"][0]["records"][0].items() if key != "age"}
+            self.assertEqual(drawn, made)
             # Every figure says which form of the test gave it, and a longer suite still compares.
             self.assertEqual(set(made["tests"]), set(made["metrics"]))
             self.assertEqual(made["sonar"], __version__)
@@ -168,19 +173,43 @@ class LineupTest(unittest.TestCase):
             alpha, beta = site.assemble(root)["lineups"][0]["records"]
             self.assertEqual(set(alpha["metrics"]) ^ set(beta["metrics"]), {"agents"})
 
+            # The same start can't count twice, and two starts must be of one build.
+            for more, why in (({"started_utc": "2026-12-28T00:00:00+00:00"}, "the same start is there twice"),
+                              ({"build": BUILD | {"seats": 4}}, "describe their build differently")):
+                kept = (folders[1] / "suite.json").read_text()
+                change(folders[1], **more)
+                with self.assertRaisesRegex(site.SiteError, why):
+                    site.assemble(root)
+                (folders[1] / "suite.json").write_text(kept)
+
+            # A public run names no address, home folder or machine. One kept outside may.
+            told = json.loads((folders[0] / "api.json").read_text())
+            for server in ({"url": "http://spark-1:8000"}, {"url": "http://192.168.1.20:8000"}, {"url": told["server"]["url"], "log": "/home/someone/log"}):
+                (folders[0] / "api.json").write_text(json.dumps(told | {"server": server}))
+                with self.assertRaisesRegex(site.SiteError, "which would be public"):
+                    site.assemble(root)
+            shutil.move(root / "lineups/new/one", tmp / "extra/new/one")
+            shutil.move(root / "lineups/new/two", tmp / "extra/new/two")
+            self.assertEqual([record["engine"] for record in site.assemble(root, extra=tmp / "extra")["lineups"][0]["records"]], ["alpha", "beta"])
+            shutil.move(tmp / "extra/new/one", folders[0])
+            shutil.move(tmp / "extra/new/two", folders[1])
+            (folders[0] / "api.json").write_text(json.dumps(told))
+
             # Two starts measured with different versions of a test are not one record.
             agents = json.loads((folders[1] / "agents.json").read_text())
             (folders[1] / "agents.json").write_text(json.dumps(agents | {"test": "agents/2"}))
             with self.assertRaisesRegex(site.SiteError, "another version of the test than the first start ran"):
-                site.import_suite(folders, missing={}, **options)
+                site.from_runs(folders)
             (folders[1] / "agents.json").write_text(json.dumps(agents))
 
             # A failed step gives no figure, only a reason.
             index["steps"][-1]["exit"] = 1
             (folders[1] / "suite.json").write_text(json.dumps(index))
             with self.assertRaisesRegex(site.SiteError, r"no returning \(two: step returning failed\)"):
-                site.import_suite(folders, missing={}, **options)
-            site.import_suite(folders, missing={"returning": "It stopped."}, **options)
+                site.from_runs(folders)
+            index["build"] = BUILD | {"missing": {"returning": "It stopped."}}
+            (folders[1] / "suite.json").write_text(json.dumps(index))
+            self.assertEqual(site.from_runs(folders)["missing"]["returning"], "It stopped.")
 
 
 if __name__ == "__main__":

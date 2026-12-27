@@ -100,7 +100,7 @@ def pieces() -> dict[str, dict[str, str]]:
                 "power_sensor": digest(dump(ast.parse((ROOT / "sonar/power_sensor.py").read_text(encoding="utf-8"))))}
             continue
         if test == "record":
-            out[test] = follow(sources["site"], "site", ("import_suite",))
+            out[test] = follow(sources["site"], "site", ("from_runs",))
             continue
         home, root = ("__main__", f"command_{test}") if test in IN_MAIN else (test, "command")
         defaults = sorted((action.dest, repr(action.default)) for action in commands[test]._actions if action.dest not in ("help", "url", "output", "label"))

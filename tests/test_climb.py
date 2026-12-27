@@ -115,10 +115,11 @@ class OneSparkTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
                 PlainServer(whole=Model(words), read_tps=400000, scores="echo", model="deepseek-v4.1-flash", refuses_over=20000) as server:
             folder = Path(tmp) / "one"
-            index = suite.run(cli.main, server.url, definition, str(folder), machines=[SPARK], seats=1)
+            index = suite.run(cli.main, server.url, definition, str(folder), machines=[SPARK], seats=1,
+                              build={"engine": "alpha", "version": "v2", "released": True, "seats": 4, "weights": "Model-1017"})
             self.assertEqual([(step["id"], step["exit"]) for step in index["steps"] if step["exit"] != 0], [("c16", None)])
             result = json.loads((folder / "climb.json").read_text())
-            read = lambda: site.import_suite([folder], engine="alpha", version="v2", seats=4, released=True, missing={}, weights="Model-1017")
+            read = lambda: site.from_runs([folder])
             made = read()
             (folder / "suite.json").write_text(json.dumps(index | {"continued": [{"steps_before": 5}]}))
             self.assertEqual((made.get("continued"), read()["continued"]), (None, True))
