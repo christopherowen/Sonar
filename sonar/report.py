@@ -15,14 +15,15 @@ from . import chat, prom, stats
 from .client import tokens_at
 
 TABLE_COLUMNS = ("index", "prompt", "slot", "sent", "first", "last", "end", "prompt_tokens",
-                 "completion_tokens", "first_tokens", "chunks", "error")
+                 "completion_tokens", "first_tokens", "chunks", "error", "answer")
 
 
 def request_table(raw: dict) -> dict:
     """One row per request (``TABLE_COLUMNS``), times in seconds from the run's start; the
     window, when the run has one, on the same clock. ``last`` is the last output chunk,
     ``first_tokens`` the output tokens of the first and ``chunks`` the output chunks (the
-    engine steps that gave the request tokens, with per-chunk usage)."""
+    engine steps that gave the request tokens, with per-chunk usage). ``answer`` is a digest of
+    the text."""
     origin = raw["start"]
 
     def at(moment):
@@ -33,7 +34,7 @@ def request_table(raw: dict) -> dict:
         events = r["events"]
         rows.append([r.get("index"), r.get("prompt_id"), r.get("slot"), at(r["sent"]), at(r["first"]),
                      at(events[-1][0]) if events else None, at(r["end"]), r["prompt_tokens"],
-                     r["completion_tokens"], events[0][1] if events else None, len(events), r["error"]])
+                     r["completion_tokens"], events[0][1] if events else None, len(events), r["error"], r.get("answer")])
     window = [at(moment) for moment in raw["window"]] if raw.get("window") else None
     return {"columns": list(TABLE_COLUMNS), "window": window, "rows": rows}
 
@@ -280,6 +281,7 @@ def summarize(raw: dict, *, slo_ttft_s: float | None = None, slo_tpot_ms: float 
     summary["inflight_mean"] = open_time / (w1 - w0)
     in_window = [r for r in records if w0 <= r["sent"] < w1]
     summary["requests"]["started_in_window"] = len(in_window)
+    summary["requests"]["unfinished"] = sum(r["sent"] < w1 <= r["end"] for r in records)  # when the window closed
     completed = [r for r in records if not r["error"] and w0 <= r["end"] < w1]
     summary["requests_per_s"] = len(completed) / (w1 - w0)
     summary["latency"] = _latency(in_window, slo_ttft_s, slo_tpot_ms, w1 - w0, **more)

@@ -21,7 +21,7 @@ import time
 import urllib.request
 import zlib
 
-from . import chat, client, prompts, report
+from . import chat, client, engine, prompts, report
 
 SCHEMA = "sonar-api/1"
 NAMES = ("Biscuit", "Juniper", "Marlow", "Pepper", "Saffron", "Tansy", "Wilbur", "Ziggy")
@@ -84,9 +84,9 @@ class Checks:
     """One method a feature, in the order they run."""
 
     def __init__(self, base_url: str, model: str, *, extra_body: dict | None = None, reasoning_on: dict | None = None,
-                 reasoning_off: dict | None = None, context: int = 0, timeout: float = 900.0):
+                 reasoning_off: dict | None = None, context: int = 0, longest: int | None = None, timeout: float = 900.0):
         self.base_url, self.model, self.extra_body, self.timeout = base_url, model, extra_body or {}, timeout
-        self.on, self.off, self.context = reasoning_on, reasoning_off, context
+        self.on, self.off, self.context, self.longest = reasoning_on, reasoning_off, context, longest
         self.rng = random.Random(chat.fresh())
 
     def body(self, messages: list[dict] | str, **changes) -> dict:
@@ -240,6 +240,7 @@ class Checks:
     def long_context(self) -> None:
         if not self.context:
             raise Skip("no --context given")
+        need(not chat.beyond(self.context, self.longest), chat.beyond(self.context, self.longest))
         name = self.rng.choice(NAMES)
         question = "What is the pet in the first line of this text called? Just the name."
         sizer = chat.Sizer(self.base_url, self.model, self.extra_body, timeout=self.timeout)
@@ -302,6 +303,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--reasoning-on", metavar="JSON", help="merged into a request to switch reasoning on")
     parser.add_argument("--reasoning-off", metavar="JSON", help="merged into a request to switch reasoning off")
     parser.add_argument("--context", type=int, default=0, help="also ask about the start of a prompt this long (tokens)")
+    parser.add_argument("--longest", type=int, metavar="TOKENS",
+                        help="the longest prompt the engine takes, when it doesn't say so itself; a longer one is never sent")
     parser.add_argument("--extra-body", help="JSON merged into every request body")
     parser.add_argument("--model", help="model id (default: the server's first)")
     parser.add_argument("--label", help="name for tables")
@@ -314,7 +317,8 @@ def command(args: argparse.Namespace) -> int:
     began, clock = started(), time.monotonic()
     extra, on, off = (json.loads(text) if text else None for text in (args.extra_body, args.reasoning_on, args.reasoning_off))
     model = args.model or model_id(args.url)
-    results = run(Checks(args.url, model, extra_body=extra, reasoning_on=on, reasoning_off=off, context=args.context),
+    results = run(Checks(args.url, model, extra_body=extra, reasoning_on=on, reasoning_off=off, context=args.context,
+                         longest=args.longest or engine.max_model_len(args.url)),
                   log=progress)
     summary = summarize(results, alive(args.url))
     finish(args, SCHEMA, began, model,

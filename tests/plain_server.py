@@ -21,7 +21,7 @@ class Server(ThreadingHTTPServer):
 
 class PlainServer:
     def __init__(self, *, reply=None, read_tps: float = 1e6, chunk_s: float = 0.002, counts_cache: bool = True,
-                 cache: int = 1000, claims_cached: int = 0, reads_at_most: int | None = None, refuses_over: int | None = None,
+                 cache: int = 1000, claims_cached: int = 0, reads_at_most: int | None = None, refuses_over: int | None = None, states: int | None = None,
                  dies_after: int | None = None, whole=None, model: str = "plain", scores: str | None = None, refuses=None,
                  places: int | None = None):
         self.reply = reply or (lambda body: "word " * body["max_tokens"])  # the text, a word a token
@@ -33,6 +33,7 @@ class PlainServer:
         self.busy = 0
         self.read_tps, self.chunk_s = read_tps, chunk_s
         self.counts_cache = counts_cache    # report cached_tokens at all
+        self.states = states                # the longest prompt its model list names
         self.cache = cache                  # prompts remembered, the oldest forgotten first
         self.claims_cached = claims_cached  # tokens said to be reused whatever happened
         self.reads_at_most = reads_at_most  # cuts longer prompts short without a word
@@ -60,7 +61,7 @@ class PlainServer:
                 fake.paths.append(self.path)
                 if self.path != "/v1/models" or fake.dead():
                     return self.answer(404, {"error": "no such route"})
-                return self.answer(200, {"data": [{"id": fake.model}]})
+                return self.answer(200, {"data": [{"id": fake.model} | ({"max_model_len": fake.states} if fake.states else {})]})
 
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))

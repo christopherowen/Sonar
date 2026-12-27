@@ -17,7 +17,7 @@ import re
 from sonar import chat
 
 TITLE = "Short replies that stay whole"
-VERSION = 1
+VERSION = 2
 NOTE = ("DeepSeek's published weights sometimes break off a short reply even when they are computed exactly, so a broken reply is not "
         "a mistake by the engine. An engine with none has a guard against it. Where a server doesn't tell how likely each word was, only "
         "damage visible in the text counts, and some of it is missed.")
@@ -27,7 +27,7 @@ SYSTEM = "You are a helpful assistant."
 PROMPTS = ((None, "Hello"), (SYSTEM, "Hello"), (None, "ok"), (SYSTEM, "ok"),
            (None, "Thanks!"), (None, "Say hi."), (None, "Hi there, how are you?"), (None, "Good night!"))
 # (reasoning, sampled replies for each prompt beside the greedy one, output tokens)
-ROUNDS = ((False, 5, 64), (True, 3, 512))
+ROUNDS = ((False, 5, 64), (True, 1, 512))
 SEED = 20261224
 TOGETHER = 8
 DOCUMENT_START = {"\n", "<", "#"}

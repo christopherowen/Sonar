@@ -7,7 +7,8 @@ A check is a Python file with:
 - ``VERSION``: a whole number, raised whenever a change to the check could give another result;
 - ``MODELS``: a regular expression; the check is skipped when the served model's names do not match;
 - ``run(post, log)``: does the work. ``post(body)`` sends one chat completion for the served
-  model and returns the server's whole answer, or raises ``chat.ChatError``. It returns
+  model and returns the server's whole answer, or raises ``chat.ChatError``; when the server is
+  full it asks again. ``run`` returns
   ``{"passed": n, "total": n, ...}`` and may add ``rows`` with what it saw.
 
 Checks kept with the engine page are in ``site/checks``. A check is code: run only files you trust.
@@ -55,11 +56,25 @@ def names(base_url: str, model: str) -> list[str]:
     return [model, *(str(entry[key]) for entry in entries for key in ("id", "root") if entry.get(key))]
 
 
-def run(base_url: str, model: str, module, *, timeout: float = 900.0, log=lambda message: None) -> dict:
+def run(base_url: str, model: str, module, *, timeout: float = 900.0, patience: float = 120.0, log=lambda message: None) -> dict:
     if not any(re.search(module.MODELS, name, re.I) for name in names(base_url, model)):
         return {"applies": False, "passed": None, "total": 0}
-    result = module.run(lambda body: chat.post(base_url, {"model": model, **body}, timeout=timeout), log)
-    return {"applies": True, **result}
+    answered = [time.monotonic()]  # when the server last gave an answer
+
+    def post(body: dict) -> dict:
+        """The answer. A server that is full is asked again until nobody got one for ``patience`` seconds."""
+        while True:
+            try:
+                answer = chat.post(base_url, {"model": model, **body}, timeout=timeout)
+            except chat.ChatError as error:
+                if not chat.turned_away(str(error)) or time.monotonic() - answered[0] > patience:
+                    raise
+                time.sleep(0.25)
+            else:
+                answered[0] = time.monotonic()
+                return answer
+
+    return {"applies": True, **module.run(post, log)}
 
 
 def compare(base: dict, candidate: dict, *, tolerance_pct: float = 3.0) -> dict:

@@ -25,6 +25,7 @@ question's short prefill, as with a long conversation or a coding agent's reposi
 context. The window's prefix-cache hit rate shows whether the documents stayed cached.
 """
 
+import hashlib
 import itertools
 import random
 import sys
@@ -175,8 +176,10 @@ def run(base_url: str, model: str, prompts: list[dict], load: Load, *, vllm: boo
             doc = {"text": long_texts[index], "salt": None}
         body = payload(model, prompt, load, vllm=vllm, extra_body=extra_body,
                        document=doc["text"] if doc else None, salt=doc["salt"] if doc else None)
-        record = client.stream_chat(base_url, body, continuous_usage=vllm, timeout=timeout, clock=clock)
-        record.update(prompt_id=prompt["id"], slot=slot, index=index)
+        record = client.stream_chat(base_url, body, continuous_usage=vllm, timeout=timeout, clock=clock, keep_text=True)
+        # The text itself isn't kept: enough of it to tell whether the same question got the same answer.
+        said = record.pop("reasoning", "") + "\0" + record.pop("content", "")
+        record.update(prompt_id=prompt["id"], slot=slot, index=index, answer=hashlib.sha256(said.encode()).hexdigest()[:16])
         if scheduled is not None:
             record["late_s"] = record["sent"] - scheduled
         if index in long_texts:

@@ -10,7 +10,8 @@ fields in a small built-in font. Three parts:
 - ``together``: several screenshots at once, for how many pictures an engine takes in a second.
 
 A miss is a result, not a failed run. The same model should do the same everywhere, so a lower
-count points at the engine's picture handling.
+count points at the engine's picture handling. An engine that refuses the first picture takes none:
+the test ends there and says so.
 """
 
 import argparse
@@ -320,6 +321,8 @@ class Computer:
             size = LARGE if index % 2 else SCREEN
             rows.append(self.point(_make_grounding_case(rng, *size, index), size))
             self.log(f"sonar: computer pointing {index + 1}/{count}: {'right' if rows[-1]['right'] else rows[-1]['error'] or 'missed'}")
+            if index == 0 and not chat.verdict(rows)["supported"]:
+                break
         return rows
 
     def task(self, screen: Screen) -> dict:
@@ -366,6 +369,13 @@ class Computer:
         self.log(f"sonar: computer: {count} pictures at once in {seconds:.1f} s, {sum(row['right'] for row in rows)} right")
         return {"seconds": round(seconds, 3), "pictures": rows}
 
+    def run(self, pointing: int, tasks: int, together: int) -> dict:
+        found = self.pointing(pointing)
+        if not chat.verdict(found)["supported"]:
+            self.log("sonar: computer: this server takes no pictures; the rest is left out")
+            return {"pointing": found, "tasks": [], "together": {"seconds": 0, "pictures": []}}
+        return {"pointing": found, "tasks": self.tasks(tasks), "together": self.together(together)}
+
 
 def summarize(raw: dict) -> dict:
     out = {}
@@ -373,7 +383,8 @@ def summarize(raw: dict) -> dict:
         out[name] = {"right": sum(row["right"] for row in rows), "total": len(rows)}
     done = [row["seconds"] for row in raw["tasks"] if row["right"]]
     out["tasks"]["seconds"] = statistics.median(done) if done else None
-    out["together"]["pictures_per_s"] = len(raw["together"]["pictures"]) / raw["together"]["seconds"]
+    seen = raw["together"]["pictures"]
+    out["together"]["pictures_per_s"] = len(seen) / raw["together"]["seconds"] if seen else None
     return out | chat.verdict([*raw["pointing"], *raw["tasks"], *raw["together"]["pictures"]])
 
 
@@ -407,7 +418,7 @@ def command(args: argparse.Namespace) -> int:
     workload = {key: getattr(args, key) for key in ("pointing", "tasks", "together", "max_tokens", "max_turns")}
     model = args.model or model_id(args.url)
     computer = Computer(args.url, model, max_tokens=args.max_tokens, max_turns=args.max_turns, extra_body=extra, log=progress)
-    raw = {"pointing": computer.pointing(args.pointing), "tasks": computer.tasks(args.tasks), "together": computer.together(args.together)}
+    raw = computer.run(args.pointing, args.tasks, args.together)
     summary = summarize(raw)
     finish(args, SCHEMA, began, model, workload | {"extra_body": extra},
            {"summary": summary, **raw, "seconds": round(time.monotonic() - clock, 1)}, summary)

@@ -41,7 +41,15 @@ class ChatError(RuntimeError):
 def refused(error: str | None) -> bool:
     """Whether an error is the server declining the request as asked (too long, or an option it
     lacks), which is a limit of the engine and not a failure of it."""
-    return bool(re.search(r"HTTP Error (400|413|422)\b", error or ""))
+    return bool(re.search(r"HTTP Error (400|413|422)\b|\Anot sent: ", error or ""))
+
+
+def beyond(size: int, longest: int | None) -> str | None:
+    """Why a prompt of ``size`` tokens need not be sent to an engine whose own settings allow
+    ``longest``, or None. It counts as ``refused``: the engine would only have said the same."""
+    if not longest or size * (1 - MARGIN) <= longest:
+        return None
+    return f"not sent: the engine takes at most {longest} tokens"
 
 
 def turned_away(error: str | None) -> bool:

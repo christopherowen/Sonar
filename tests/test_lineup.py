@@ -18,6 +18,7 @@ from .plain_server import PlainServer
 from .test_site import SPARK, engine
 
 SUITE = Path(__file__).resolve().parent.parent / "site" / "suite.json"
+ONE_SPARK = SUITE.with_name("suite-one-spark.json")
 CLOSED = {"warmup": 0.1, "duration": 0.6, "batches": 2, "max_tokens": 16}
 POISSON = {"warmup": 0.2, "duration": 1.5, "max_tokens": 6, "long_share": 0.3, "long_tokens": 2000, "batches": 3}
 SHORT = {"api": {"context": 3000}, **{f"c{n}": CLOSED for n in (1, 4, 8, 16, 32, 64)},
@@ -45,6 +46,30 @@ class LineupTest(unittest.TestCase):
             if hasattr(args, "no_vllm"):
                 self.assertTrue(args.no_vllm, step["id"])
         self.assertEqual({step["id"] for step in definition["steps"]}, set(SHORT))
+
+    def test_the_one_spark_suite_fits_its_limit(self):
+        definition = suite.load(str(ONE_SPARK))
+        self.assertLessEqual(sum(step["needs_s"] for step in definition["steps"]), definition["limit_s"])
+        self.assertEqual(definition["limit_s"], 1800)
+        for step in definition["steps"]:
+            args = cli.build_parser().parse_args(suite.arguments(step, "http://x", "out.json", None, None))
+            if step["command"] not in ("score", "check"):
+                self.assertEqual(json.loads(args.extra_body), OFF, step["id"])
+            if hasattr(args, "no_vllm"):
+                self.assertTrue(args.no_vllm, step["id"])
+
+    def test_a_test_that_no_longer_fits_is_left_out(self):
+        definition = {"name": "short", "limit_s": 100, "without": [name for name in site.SUITE if name not in ("score", "api", "startup", "energy")],
+                      "steps": [{"id": "score", "needs_s": 90, "command": "score", "args": {"tokens": 2000}},
+                                {"id": "api", "needs_s": 101, "command": "api", "args": {"context": 3000}}]}
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            folder = Path(tmp) / "one"
+            with PlainServer(scores="echo") as server:
+                index = suite.run(cli.main, server.url, definition, str(folder), machines=[SPARK])
+            self.assertEqual([(step["exit"], step.get("out_of_time")) for step in index["steps"]], [(0, None), (None, True)])
+            made = site.import_suite([folder], engine="alpha", version="v2", seats=1, released=True, missing={})
+        self.assertEqual((set(made["metrics"]), set(made["missing"]), made["starts"]), ({"score"}, {"api", "startup", "energy"}, 1))
+        self.assertEqual(made["missing"]["api"], "There was no time left for it: this engine needed 0 of the 1.66667 minutes for the tests before it.")
 
     def test_two_starts_become_a_page(self):
         definition = copy.deepcopy(json.loads(SUITE.read_text()))
@@ -80,7 +105,14 @@ class LineupTest(unittest.TestCase):
             change(folders[1], machines=[SPARK] * 4)
             made = site.import_suite(folders, missing={}, **options)
             self.assertEqual(set(made["metrics"]) | set(made["missing"]), set(site.SUITE))
-            self.assertEqual((list(made["missing"]), made["starts"]), (["energy"], 2))
+            self.assertEqual((list(made["missing"]), made["starts"]), (["energy", "startup"], 2))
+            took = lambda seconds: {"schema": "sonar-startup/1", "test": "startup/1", "summary": {
+                "listed_s": seconds - 1, "first_token_s": seconds, "up_s": [90.0] * 4, "restarted": True, "error": None}}
+            for folder, seconds in zip(folders, (40.0, 44.0)):
+                change(folder, startup=took(seconds))
+            made = site.import_suite(folders, missing={}, **options)
+            self.assertEqual((made["metrics"]["startup"], made["tests"]["startup"], made["setup"]["startup"]),
+                             ({"listed_s": [41.0, 39.0, 43.0], "first_token_s": [42.0, 40.0, 44.0]}, {"startup": "startup/1"}, {"restarted": True}))
             self.assertEqual({key: list(points) for key, points in made["metrics"]["steady"].items()}, {key: ["1", "16", "64"] for key in ("group", "each")})
             self.assertEqual(made["setup"]["returning"], {"tokens": 2048, "conversations": 4})
             self.assertEqual({key: list(points) for key, points in made["metrics"]["mixed"].items()}["fairness"], ["15", "20", "25"])
@@ -88,10 +120,20 @@ class LineupTest(unittest.TestCase):
             self.assertEqual(list(made["metrics"]["prefill"]), ["1024", "2048", "4096", "16384"])  # the longer ones come from recall
             self.assertEqual((made["metrics"]["agents"]["done_pct"], made["metrics"]["agents"]["bad_calls"]), (100.0, 0))
             self.assertEqual((made["metrics"]["computer"]["found_pct"], made["metrics"]["computer"]["done_pct"]), (100.0, 100.0))
-            self.assertEqual((made["metrics"]["check"], made["setup"]["check"]["title"]), ({"passed": 160, "total": 160}, "Short replies that stay whole"))
+            self.assertEqual((made["metrics"]["check"], made["setup"]["check"]["title"]), ({"passed": 128, "total": 128}, "Short replies that stay whole"))
             self.assertEqual((made["metrics"]["score"]["spread"], set(made["metrics"]["sessions"])),
                              (0, {f"{name}_{level}" for name in ("tps", "first_s", "later_s") for level in (2, 4)}))
             self.assertFalse(re.search(r"127\.0\.0\.1|localhost", json.dumps(made)))  # no address reaches the page
+
+            # A rate that one start left out is not drawn, and the page says why.
+            kept = (folders[1] / "suite.json").read_text()
+            index = json.loads(kept)
+            index["steps"] = [step | ({"exit": None, "left_out": "arrivals-half ended behind"} if step["id"] == "arrivals-one" else {}) for step in index["steps"]]
+            (folders[1] / "suite.json").write_text(json.dumps(index))
+            slower = site.import_suite(folders, missing={}, **options)
+            self.assertEqual((list(slower["metrics"]["mixed"]["met_pct"]), slower["limits"]["mixed"], set(slower["tests"]["mixed"])),
+                             (["15", "20"], [25], {"arrivals-quarter", "arrivals-half"}))
+            (folders[1] / "suite.json").write_text(kept)
 
             # Whole-system power on both starts becomes the energy chart; GPU power never does.
             for scope, drawn in (("gpu", False), ("system", True)):
@@ -120,7 +162,7 @@ class LineupTest(unittest.TestCase):
             self.assertEqual((set(made["tests"]["steady"]), set(made["tests"]["prefill"])), ({"c1", "c16", "c64"}, {"prefill", "recall"}))
             self.assertRegex(made["tests"]["steady"]["c1"], r"\Arun/1 [0-9a-f]{8}\Z")
             self.assertRegex(made["tests"]["energy"]["c1"], r"\Arun/1 [0-9a-f]{8} power/1\Z")
-            self.assertRegex(made["tests"]["check"]["check"], r"\Acheck/1 deepseek_v41_start_token/1 [0-9a-f]{8}\Z")
+            self.assertRegex(made["tests"]["check"]["check"], r"\Acheck/1 deepseek_v41_start_token/2 [0-9a-f]{8}\Z")
             tests = made["tests"] | {"steady": made["tests"]["steady"] | {"c128": "run/1 01234567"}, "agents": {"agents": "agents/2 01234567"}}
             (root / "lineups/new/beta.json").write_text(json.dumps(made | {"engine": "beta", "suite": {"name": "lineup", "sha256": "0"}, "tests": tests}))
             alpha, beta = site.assemble(root)["lineups"][0]["records"]

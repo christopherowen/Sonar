@@ -27,12 +27,12 @@ import math
 import time
 from pathlib import Path
 
-from . import __version__, model_evidence as model_evidence_api, power as power_api, report, versions
+from . import __version__, chat, engine, model_evidence as model_evidence_api, power as power_api, report, versions
 
 SCHEMA = "sonar-suite/1"
 BUILTIN = Path(__file__).with_name("suites")
 COMMANDS = ("model", "engine", "run", "prefill", "stall", "repeatability", "returning", "rewrite", "api",
-            "score", "recall", "sessions", "agents", "computer", "check")
+            "score", "recall", "sessions", "agents", "computer", "check", "climb")
 
 
 def builtin_names() -> list[str]:
@@ -61,7 +61,81 @@ def check(suite: dict) -> list[str]:
     for step in suite["steps"]:
         if step.get("command") not in COMMANDS:
             problems.append(f"step {step.get('id')}: command must be one of {', '.join(COMMANDS)}")
+    earlier: set = set()
+    for step in suite["steps"]:
+        if step.get("unless_behind") and step["unless_behind"] not in earlier:
+            problems.append(f"step {step.get('id')}: unless_behind must name an earlier run step")
+        if step.get("command") == "run":
+            earlier.add(step.get("id"))
     return problems
+
+
+def out_of_time(suite: dict, step: dict, elapsed: float) -> str | None:
+    """Why a step no longer fits, or None. A suite's ``limit_s`` is the most seconds all its steps
+    may take together, and a step's ``needs_s`` about how many it takes. ``time_left`` names the
+    argument by which a step is told how many are left when it starts."""
+    if not suite.get("limit_s") or elapsed + step.get("needs_s", 0) <= suite["limit_s"]:
+        return None
+    return f"this engine needed {elapsed / 60:.0f} of the {suite['limit_s'] / 60:g} minutes for the tests before it"
+
+
+def left_out(step: dict, done: list[dict], folder: Path) -> str | None:
+    """Why a step need not run, or None. ``unless_behind`` names a step with a lower arrival rate:
+    an engine that had more than a quarter of that rate's requests still open when its window
+    closed falls further behind at any higher one, for as long as the backlog takes to clear."""
+    before = next((row for row in done if row["id"] == step.get("unless_behind")), None)
+    if before is None or before.get("left_out"):
+        return before and before["left_out"]
+    if before["exit"] != 0:
+        return None
+    requests = json.loads((folder / before["output"]).read_text())["summary"]["requests"]
+    if requests["unfinished"] <= requests["started_in_window"] / 4:
+        return None
+    return f"{before['id']} ended with {requests['unfinished']} requests unanswered of {requests['started_in_window']} that came in its window"
+
+
+def interrupted(out: Path, suite: dict, label: str | None) -> dict:
+    """The index of a run of this suite in ``out`` that ended before its last step."""
+    try:
+        index = json.loads((out / "suite.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{out}: no run to go on with ({error})") from error
+    if index.get("finished_utc"):
+        raise ValueError(f"{out}: that run went through all its steps")
+    if (index["suite_sha256"], index["label"], index["tool"]) != (digest(suite), label, {"name": "sonar", "version": __version__}):
+        raise ValueError(f"{out}: that run had another suite, label or Sonar version")
+    return index
+
+
+def planned(url: str, longest: int | None, seats: int | None) -> dict:
+    """What the engine's own configuration says about its limits, asked before the first step:
+    the longest prompt it takes (``max_model_len`` in its model list, unless given) and ``seats``,
+    the requests it runs at once, which no server states."""
+    said = None
+    if longest is None:
+        try:
+            said = engine.max_model_len(url)
+        except (OSError, ValueError, LookupError, AttributeError):  # the steps will say what is wrong with the server
+            pass
+    return {"longest": longest or said, "longest_from": "given" if longest else "the server" if said else None, "seats": seats}
+
+
+def out_of_reach(step: dict, limits: dict, done: list[dict], suite: dict) -> str | None:
+    """Why the engine's own limits rule a step out before it starts, or None. A prompt it can't take
+    is not sent. Of the closed loops with more streams than ``seats``, only the first runs: it shows
+    what waiting for a seat does, and more streams would only wait longer."""
+    args, longest, seats = step.get("args", {}), limits["longest"], limits["seats"]
+    needs = {"stall": lambda: min(args.get("sizes", [131072])), "returning": lambda: args.get("tokens", 131072),
+             "sessions": lambda: args.get("tokens", 8192), "run": lambda: max(args.get("context", 0), args.get("long_tokens", 0) if args.get("long_share") else 0)}
+    if step["command"] in needs and chat.beyond(size := needs[step["command"]](), longest):
+        return f"it needs prompts of {size} tokens, and the engine takes at most {longest}"
+    if seats and step["command"] == "run" and args.get("mode", "closed") == "closed":
+        ran = {row["id"] for row in done if row["command"] == "run" and not row.get("left_out")}
+        waited = [other["args"]["concurrency"] for other in suite["steps"] if other["id"] in ran
+                  and other["args"].get("mode", "closed") == "closed" and seats < other["args"]["concurrency"] < args["concurrency"]]
+        if waited:
+            return f"the engine runs {seats} at once, and {min(waited)} streams already had to wait"
+    return None
 
 
 def needs_dev_rpc(suite: dict) -> bool:
@@ -102,11 +176,15 @@ def output_name(step: dict) -> str:
 
 def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, corpus: str | None = None,
         metadata: dict | None = None, log=print, model_evidence: dict | None = None,
-        power: power_api.PowerWatch | None = None, machines: list[dict] | None = None) -> dict:
+        power: power_api.PowerWatch | None = None, machines: list[dict] | None = None,
+        startup: dict | None = None, longest: int | None = None, seats: int | None = None, resume: bool = False) -> dict:
     """Run every step through sonar's ``main`` and write ``suite.json``. ``power`` is a watch
     that is already reading; the caller closes it. ``machines`` says what each machine is
-    (``machines.describe``)."""
+    (``machines.describe``), and ``startup`` how long this start took (``sonar startup``'s result).
+    ``longest`` and ``seats`` are the engine's configured limits (``planned``). ``resume`` goes on
+    with a run that was cut short: the steps it finished are kept and the others run now."""
     out = Path(out_dir)
+    before = interrupted(out, suite, label) if resume else None
     out.mkdir(parents=True, exist_ok=True)
     prepared_model = None
     if model_evidence and (suite["name"] == model_evidence["contract"]["suite"]
@@ -132,14 +210,40 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
         index["metadata"] = metadata
     if machines:
         index["machines"] = machines
+    if startup:
+        index["startup"] = startup
     if power is not None:
         index["power"] = {"test": versions.test("power"), "scope": power.scope, "machines": len(power.samples)}
+    limits = index["limits"] = planned(url, longest, seats)
+    if before:
+        if before["limits"] != limits:
+            raise ValueError(f"{out}: the engine's limits were {before['limits']} and are now {limits}")
+        now = {key: index[key] for key in ("started_utc", "machines", "startup", "power") if key in index}
+        index = before | {"continued": [*before.get("continued", []), now | {"steps_before": len(before["steps"])}]}
+    opened = time.monotonic()
     for step in suite["steps"]:
+        if any(row["id"] == step["id"] for row in index["steps"]):
+            continue
         output = str(out / output_name(step))
         began = time.monotonic()
+        late = out_of_time(suite, step, began - opened)
+        over = None if late else out_of_reach(step, limits, index["steps"], suite)
+        if reason := late or over or left_out(step, index["steps"], out):
+            log(f"sonar suite {suite['name']}: step {step['id']} left out: {reason}")
+            index["steps"].append({"id": step["id"], "command": step["command"], "output": output_name(step), "exit": None,
+                                   "seconds": 0.0, "left_out": reason} | ({"out_of_time": True} if late else {"out_of_reach": True} if over else {}))
+            continue
+        if step.get("time_left") and suite.get("limit_s"):
+            step = step | {"args": step.get("args", {}) | {step["time_left"]: round(suite["limit_s"] - (began - opened))}}
+        if longest and step["command"] in ("api", "recall", "climb"):  # these ask the server themselves
+            step = step | {"args": step.get("args", {}) | {"longest": longest}}
         log(f"sonar suite {suite['name']}: step {step['id']} ({step['command']})")
         try:
             code = main(arguments(step, url, output, label, corpus))
+        except SystemExit as error:  # how a command says what is wrong; the remaining steps still run
+            code = error.code if isinstance(error.code, int) else str(error.code)[:300] if error.code else 0
+            if code:
+                log(f"sonar suite {suite['name']}: step {step['id']} stopped: {code}")
         except Exception as error:  # noqa: BLE001 - recorded; the remaining steps still run
             code = f"{type(error).__name__}: {error}"[:300]
         index["steps"].append({"id": step["id"], "command": step["command"], "output": output_name(step),
@@ -171,7 +275,8 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
                 log("required model evidence failed; remaining suite steps were not run")
                 break
     if power is not None:
-        (out / "power.json").write_text(json.dumps(power.receipt()) + "\n")
+        name = f"power-{len(index['continued']) + 1}.json" if before else "power.json"
+        (out / name).write_text(json.dumps(power.receipt()) + "\n")
     index["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     (out / "suite.json").write_text(json.dumps(index, indent=1) + "\n")
     return index
@@ -184,7 +289,12 @@ def compare(read_json, base_dir: str, candidate_dir: str, compare_one) -> dict:
         raise SystemExit(f"different suites: {base['suite']['name']} {base['suite_sha256'][:12]} vs "
                          f"{candidate['suite']['name']} {candidate['suite_sha256'][:12]}; a changed suite is a new suite")
     steps = {}
+    if base.get("startup") and candidate.get("startup"):
+        steps["startup"] = compare_one(base["startup"], candidate["startup"])
     for b, c in zip(base["steps"], candidate["steps"]):
+        if reason := b.get("left_out") or c.get("left_out"):
+            steps[b["id"]] = {"skipped": f"left out: {reason}"}
+            continue
         if b["exit"] != 0 or c["exit"] != 0:
             steps[b["id"]] = {"skipped": f"exit {b['exit']} / {c['exit']}"}
             continue

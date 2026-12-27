@@ -925,6 +925,23 @@ class SuiteTest(unittest.TestCase):
                                                  "extra_body": {"chat_template_kwargs": {"thinking": False}}}},
         {"id": "prefill", "command": "prefill", "args": {"sizes": [2000, 4000], "repeats": 2}}]}
 
+    def test_a_rate_above_one_the_engine_fell_behind_at_is_left_out(self):
+        rates = [{"id": name, "command": "run"} | ({"unless_behind": before} if before else {})
+                 for name, before in (("quarter", None), ("half", "quarter"), ("one", "half"))]
+        definition = {"name": "rates", "steps": rates}
+        self.assertEqual(suite.check(definition), [])
+        self.assertIn("must name an earlier run step", suite.check({"name": "x", "steps": rates[1:]})[0])
+        for waiting, exits in ((30, [0, 0, 0]), (31, [0, None, None])):
+            with tempfile.TemporaryDirectory() as tmp:
+                def main(argv: list[str]) -> int:
+                    Path(argv[argv.index("--output") + 1]).write_text(json.dumps(
+                        {"summary": {"requests": {"unfinished": waiting, "started_in_window": 120}}}))
+                    return 0
+                index = suite.run(main, "http://x", definition, tmp, log=lambda text: None)
+                self.assertEqual([step["exit"] for step in index["steps"]], exits)
+                self.assertEqual({step.get("left_out") for step in index["steps"][1:]},
+                                 {None if exits[1] == 0 else "quarter ended with 31 requests unanswered of 120 that came in its window"})
+
     def test_builtin_suites_parse(self):
         self.assertEqual(suite.builtin_names(), ["engine", "smoke", "standard"])
         for name in suite.builtin_names():
@@ -958,7 +975,7 @@ class SuiteTest(unittest.TestCase):
         self.assertIn("--corpus", suite.arguments(model, "U", "O", None, "C"))
         self.assertEqual(suite.check({"name": "x", "steps": [{"id": "a", "command": "dance"}]}),
                          [f"step a: command must be one of {', '.join(suite.COMMANDS)}"])
-        self.assertEqual(suite.COMMANDS[-6:], ("score", "recall", "sessions", "agents", "computer", "check"))
+        self.assertEqual(suite.COMMANDS[-7:], ("score", "recall", "sessions", "agents", "computer", "check", "climb"))
 
     def test_floor_verdicts(self):
         def outcome(grid, tps):

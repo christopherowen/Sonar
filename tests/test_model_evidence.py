@@ -172,7 +172,8 @@ class ModelBarrierTest(unittest.TestCase):
             cli.write_json(argv[argv.index("--output") + 1], data)
             return 0
         args = argparse.Namespace(suite=str(definition), metadata=str(metadata), url="http://unused", node=[], power_node=[], power_meter=[],
-                                  out=str(self.root / "cli-run"), label="candidate", corpus=None)
+                                  out=str(self.root / "cli-run"), label="candidate", corpus=None,
+                                  startup=None, longest=None, seats=None, resume=False)
         with mock.patch.dict(os.environ, environment), mock.patch.object(cli, "main", side_effect=fake):
             self.assertEqual(cli.command_suite(args), 1)
 

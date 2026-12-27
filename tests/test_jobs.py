@@ -75,6 +75,14 @@ class AgentsTest(unittest.TestCase):
 
 
 class ComputerTest(unittest.TestCase):
+    def test_an_engine_that_refuses_the_first_picture_is_asked_no_more(self):
+        with PlainServer(whole=Model(), refuses=refuses("pictures")) as server:
+            raw = computer.Computer(server.url, "plain").run(6, 4, 8)
+            asked = len(server.bodies)
+        summary = computer.summarize(raw)
+        self.assertEqual((asked, summary["supported"], summary["failed"]), (1, False, 0))
+        self.assertIsNone(summary["together"]["pictures_per_s"])
+
     def test_a_model_that_can_see_finishes_everything(self):
         with PlainServer(whole=Model()) as server:
             works = computer.Computer(server.url, "plain")
@@ -188,6 +196,14 @@ class CheckTest(unittest.TestCase):
             with self.assertRaisesRegex(check.CheckError, "a check needs NOTE, VERSION, MODELS, run"):
                 check.load(str(path))
 
+    def test_a_check_waits_for_a_server_that_is_full(self):
+        module, _ = check.load(str(DEEPSEEK))
+        with PlainServer(reply=lambda body: "Hello there.", model="deepseek-v4.1-flash", places=1, chunk_s=0.001) as server:
+            result = check.run(server.url, "deepseek-v4.1-flash", module)
+            self.assertEqual((result["passed"], result["total"]), (64, 64))
+        with PlainServer(model="deepseek-v4.1-flash", places=0) as server, self.assertRaisesRegex(chat.ChatError, "64 of 64 replies failed.*503"):
+            check.run(server.url, "deepseek-v4.1-flash", module, patience=0.5)
+
     def test_the_deepseek_check_counts_broken_replies(self):
         spec = importlib.util.spec_from_file_location("deepseek_check", DEEPSEEK)
         module = importlib.util.module_from_spec(spec)
@@ -203,7 +219,7 @@ class CheckTest(unittest.TestCase):
         self.assertFalse(module.is_document_start(top(("\n", -0.1), ("<", -2.4), ("#", -2.9))))  # it is sure of a newline
         with PlainServer(model="DeepSeek-V4.1", whole=lambda body: clever_model._says("Hello there." if body["temperature"] else "How can\n")) as server:
             code, line = quietly("check", server.url, "--file", str(DEEPSEEK))
-        self.assertEqual((code, line["total"], line["total"] - line["passed"], line["evidence"]), (0, 80, 16, "text"))
+        self.assertEqual((code, line["total"], line["total"] - line["passed"], line["evidence"]), (0, 64, 16, "text"))
 
 
 class CommandTest(unittest.TestCase):

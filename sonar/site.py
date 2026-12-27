@@ -47,6 +47,7 @@ CATEGORIES = (
      ("steady", "burst", "decode", "rewrite", "sessions")),
     ("context", "Long prompts", "Can it read, search and remember very long prompts?", ("prefill", "recall", "returning")),
     ("api", "API features", "Do the parts of the API that apps rely on work?", ("api",)),
+    ("startup", "Startup", "How soon can it answer after a start?", ("startup",)),
     ("energy", "Energy", "What does the speed cost in power?", ("energy",)),
 )
 # The setups the page keeps apart: how many Sparks, and how they are cabled.
@@ -427,8 +428,40 @@ def _jobs(parts: list[dict]) -> dict:
     return done | ({"seconds": _repeats(seconds, 1)} if seconds else {})
 
 
+def _each(result: dict) -> float | None:
+    """One person's speed in a closed loop, in tokens a second once the reply has begun: the median
+    of the requests that began in the window, or, when replies take so long that none did, of those
+    that were being written in it."""
+    if (speed := result["summary"]["latency"]["per_user_tps"].get("p50")) is not None or "request_table" not in result:
+        return speed
+    begins = result["workload"]["warmup_s"]
+    ends = begins + result["workload"]["duration_s"]
+    rows = [dict(zip(result["request_table"]["columns"], row)) for row in result["request_table"]["rows"]]
+    speeds = [(row["completion_tokens"] - row["first_tokens"]) / (row["last"] - row["first"]) for row in rows
+              if not row["error"] and row["first"] is not None and row["first"] < ends and row["last"] > max(begins, row["first"])]
+    return statistics.median(speeds) if speeds else None
+
+
+def _same_answers(levels: list[list[dict]], start: int) -> list[str]:
+    """For each question of the steady streams that one start answered alone, and for every busier level
+    that asked it again: whether the answers were the same. ``levels`` holds each level's results by start."""
+    answers = []
+    for items in sorted(levels, key=lambda items: items[0]["workload"]["concurrency"]):
+        table = items[start].get("request_table") or {"columns": [], "rows": []}
+        rows = [dict(zip(table["columns"], row)) for row in table["rows"]]
+        said: dict[str, set] = {}
+        for row in rows:
+            if not row["error"] and row.get("answer"):
+                said.setdefault(row["prompt"], set()).add(row["answer"])
+        answers.append(said)
+    if len(answers) < 2:
+        return []
+    alone, *busier = answers
+    return ["same" if said[question] == alone[question] else "answer changed" for said in busier for question in alone if question in said]
+
+
 def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, released: bool,
-                 missing: dict[str, str]) -> dict:
+                 missing: dict[str, str], weights: str | None = None) -> dict:
     """A record from Sonar suite runs of one build, one folder for each start of the server.
 
     A step in which anything failed gives no figure: part of a test is another test. The one
@@ -445,6 +478,10 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
     metrics: dict = {}
     setup: dict = {}
     limits: dict[str, list[int]] = {}
+    late = {step["id"]: step["left_out"] for _, index in runs for step in index["steps"] if step.get("out_of_time")}
+    unread: dict[str, str] = {}  # the tests the suite's time limit cut, and why
+    reached = {step["id"]: step["left_out"] for _, index in runs for step in index["steps"] if step.get("out_of_reach")}
+    unfit: dict[str, str] = {}  # the tests the engine's own limits rule out, and why
 
     def results(command: str, metric: str, wanted=lambda args: True, full=lambda result: False) -> dict[str, list[dict]]:
         """Each such step's result from every start; {} and a note when a start lacks one.
@@ -453,6 +490,13 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
         for folder, index in runs:
             for step in index["steps"]:
                 if step["command"] != command or not wanted(step["args"]):
+                    continue
+                if step["id"] in late:  # on any start
+                    unread[metric] = late[step["id"]]
+                    continue
+                if step.get("left_out"):
+                    if step["id"] in reached:
+                        unfit[metric] = reached[step["id"]]
                     continue
                 output = folder / (step.get("output") or "")
                 try:
@@ -483,10 +527,13 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
         steady = [items for items in steady if level(items) not in over]
         if not steady:
             missing = {"steady": "It turned requests away at every level."} | missing
+    if waiting := sorted({step["args"]["concurrency"] for _, index in runs for step in index["steps"]
+                          if step["id"] in reached and step["command"] == "run" and closed(step["args"])}):
+        limits["waiting"] = waiting
     if steady:
-        metrics["steady"] = {name: {str(items[0]["workload"]["concurrency"]): _repeats([value(item["summary"]) for item in items], 1)
-                                    for items in steady} for name, value in (
-            ("group", lambda summary: summary["output_tps"]["mean"]), ("each", lambda summary: summary["latency"]["per_user_tps"]["p50"]))}
+        metrics["steady"] = {name: {str(items[0]["workload"]["concurrency"]): _repeats([value(item) for item in items], 1)
+                                    for items in steady if all(value(item) is not None for item in items)} for name, value in (
+            ("group", lambda item: item["summary"]["output_tps"]["mean"]), ("each", _each))}
         setup["steady"] = {"max_tokens": steady[0][0]["workload"]["max_tokens"]}
     joules: dict[str, list] = {}
     scopes = {(index.get("power") or {}).get("scope") for _, index in runs}
@@ -517,7 +564,13 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
             ("pause_before_s", "control_stall_s"), ("pause_s", "stall_s"),
             ("first_before_s", "control_probe_ttft_p50_s"), ("first_s", "probe_ttft_p50_s"))}
         setup["interrupt"] = {"tokens": workload["sizes"][0], "streams": workload["streams"], "probes": len(workload["probes"])}
-    arrivals = list(results("run", "mixed", lambda args: args.get("mode") == "poisson", full).values())
+    # A rate above one the engine fell far behind at is left out, on every start or only on some.
+    beyond = {step["id"]: step["args"]["rate"] for _, run in runs for step in run["steps"]
+              if step.get("left_out") and step["id"] not in late and step["id"] not in reached}
+    arrivals = [items for step, items in results("run", "mixed", lambda args: args.get("mode") == "poisson", full).items() if step not in beyond]
+    if arrivals and beyond:
+        limits["mixed"] = sorted(beyond.values())
+        tests["mixed"] = {step: test for step, test in tests["mixed"].items() if step not in beyond}
     if arrivals:
         metrics["mixed"] = {name: {f"{items[0]['workload']['rate']:g}": _repeats([value(item["summary"]["latency"]) for item in items], digits)
                                    for items in arrivals} for name, digits, value in (
@@ -572,6 +625,33 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
             limits["recall"] = limits["prefill"] = over
         if not metrics["recall"]:
             missing = {"recall": "It refused every prompt in this test."} | missing
+    # One conversation that grew to the engine's limit answers all three questions about long prompts.
+    grown = [results("climb", metric) for metric in ("prefill", "recall", "returning")][0]
+    reach: dict = {}
+    for items in grown.values():
+        every = [row for item in items for row in item["steps"]]
+        read = {size: [row for row in every if row["size"] == size and row["prompt_tokens"]] for size in dict.fromkeys(row["size"] for row in every)}
+        read = {size: rows for size, rows in read.items() if rows}
+        metrics["prefill"] = {str(size): _repeats([row["read_tps"] for row in rows], 0) for size, rows in read.items()}
+        metrics["recall"] = {str(size): round(100 * sum(answer["right"] for row in rows for answer in row["answers"])
+                                              / sum(len(row["answers"]) for row in rows), 1) for size, rows in read.items()}
+        setup["prefill"] = {"grows": True}
+        setup["recall"] = {"asked": len(items) * items[0]["summary"]["asked"]}
+        if over := sorted({row["size"] for row in every if row["refused"]}):
+            limits["recall"] = limits["prefill"] = over
+        if slow := {str(row["size"]): row["too_long_s"] for row in every if row["too_long_s"]}:
+            reach["too_long_s"] = slow
+        back = {size: [row for item in items for row in item["returns"] if row["size"] == size and row["ttft_s"] is not None] for size in read}
+        again = items[0]["workload"]["again"]
+        if back.get(again):
+            metrics["returning"] = {"first_s": _repeats([row["first_time_s"] for row in back[again]]), "again_s": _repeats([row["ttft_s"] for row in back[again]])}
+            setup["returning"] = {"tokens": again}
+        else:
+            missing = {"returning": "There was no time left for it: every engine gets the same total time." if again in read
+                       else "It doesn’t take a conversation as long as the one that comes back."} | missing
+        top = max(read)
+        reach |= {"tokens": max(row["prompt_tokens"] for row in read[top])} | (
+            {"first_s": _repeats([row["first_time_s"] for row in back[top]])[0], "again_s": _repeats([row["ttft_s"] for row in back[top]])[0]} if back.get(top) else {})
     for items in results("score", "score").values():
         totals = {item["summary"]["nll"] for item in items}
         if None in totals:
@@ -602,16 +682,41 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
     for items in results("repeatability", "repeat").values():
         cases = [case["outcome"] for item in items for case in item["cases"]]
         metrics["repeat"] = {"cases": len(cases), "same": cases.count("same"), "unverified": cases.count("unverified")}
+    if "repeat" not in metrics and "repeat" not in problems:
+        # The steady streams ask the same questions at every level, and the long conversation sends one prompt again word for word.
+        cases = [outcome for start in range(len(runs)) for outcome in _same_answers(steady, start)]
+        cases += [item["repeated"]["outcome"] for items in grown.values() for item in items if item["repeated"]]
+        if cases:
+            metrics["repeat"] = {"cases": len(cases), "same": cases.count("same"), "unverified": 0}
+            tests["repeat"] = tests.get("steady", {}) | tests.get("prefill", {})
     for items in results("api", "api").values():
         checks = [item["checks"] for item in items]  # a feature works when it worked on every start
         asked = [name for name in checks[0] if all(run[name]["ok"] is not None for run in checks)]
         failed = sorted(name for name in asked if not all(run[name]["ok"] for run in checks))
         metrics["api"] = {"passed": len(asked) - len(failed), "total": len(asked), "failed": failed}
 
+    starts = [run.get("startup") for _, run in runs]
+    if all(starts):
+        try:
+            starts = [versions.present(start) for start in starts]
+            versions.same(*starts)
+        except versions.VersionError as error:
+            raise SiteError(f"{folders[0]}: startup: {error}") from error
+        metrics["startup"] = {key: _repeats([start["summary"][key] for start in starts], 1) for key in ("listed_s", "first_token_s")}
+        tests["startup"] = {"startup": versions.of(starts[0])}
+        setup["startup"] = {"restarted": all(start["summary"]["restarted"] for start in starts)}
+    else:
+        missing = {"startup": "How long it took to start was not recorded."} | missing
+
+    missing = ({name: f"There was no time left for it: {why}." for name, why in unread.items() if name not in metrics}
+               | {name: f"Not run: {why}." for name, why in unfit.items() if name not in metrics} | missing)
     for name in missing:
         metrics.pop(name, None)
-    without = [f"{name} ({'; '.join(problems.get(name) or ['not in this suite'])})" for name in SUITE
-               if name not in metrics and name not in missing]
+    elsewhere = runs[0][1]["suite"].get("without") or []  # what the suite says it doesn't measure
+    cut = [folder for folder, run in runs if not run.get("finished_utc")]
+    absent = f"{cut[0].name} was cut short; go on with it: sonar suite --resume" if cut else "not in this suite"
+    without = [f"{name} ({'; '.join(problems.get(name) or [absent])})" for name in SUITE
+               if name not in metrics and name not in missing and name not in elsewhere]
     if without:
         raise SiteError(f"{folders[0]}: no {', '.join(without)}; give the reason with --missing NAME=REASON")
     index = runs[0][1]
@@ -626,6 +731,12 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
               "suite": {"name": index["suite"]["name"], "sha256": index["suite_sha256"]}, "machines": index["machines"],
               "tests": {metric: tests[metric] for metric in sorted(metrics)}, "setup": setup, "limits": limits,
               "metrics": metrics, "missing": dict(sorted(missing.items()))}
+    if weights:
+        record["weights"] = weights
+    if any(run.get("continued") for _, run in runs):
+        record["continued"] = True
+    if reach:
+        record["reach"] = reach
     if "energy" in metrics:
         record["power_scope"] = scopes.pop()
     if any("max_gpu_c" in energy for energy in energies):
@@ -666,7 +777,7 @@ def command_import(args: argparse.Namespace) -> int:
                "released": not args.unreleased, "missing": missing}
     folders = [Path(folder) for folder in args.result]
     if (folders[0] / "suite.json").exists():
-        record = import_suite(folders, **options)
+        record = import_suite(folders, **options, weights=args.weights)
     elif len(folders) == 1:
         record = import_protocol5(folders[0], **options)
     else:
@@ -707,6 +818,7 @@ def add_parser(sub) -> None:
     convert.add_argument("--engine-version", required=True)
     convert.add_argument("--seats", type=int, required=True, help="requests the server was started to run at once")
     convert.add_argument("--unreleased", action="store_true", help="the build is not a release")
+    convert.add_argument("--weights", metavar="NAME", help="the model it serves, when that is not the one the page is about, such as an older one")
     convert.add_argument("--missing", action="append", default=[], metavar="NAME=REASON",
                          help="why a metric is absent (repeat; it also drops a reading that is not the engine's)")
     convert.add_argument("--output", required=True)

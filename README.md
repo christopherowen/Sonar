@@ -47,12 +47,14 @@ floor. The methods follow MLPerf Inference's server scenario, GuideLLM and AIPer
 | `api` | Which parts of the chat API work: streaming, tools, JSON, images, reasoning, token counts. |
 | `score` | How well the served model predicts a fixed text (nats a token). Engines that compute one model exactly agree. |
 | `recall` | Facts planted anywhere in prompts of up to a million tokens; each answer needs two of them. |
+| `climb` | One conversation that grows to the engine's limit: reading speed and facts found at each length, and how soon it answers when the conversation comes back. |
 | `sessions` | Many long conversations at once, each with several turns. |
 | `agents` | Small office jobs with tools, judged by what the records look like at the end. |
 | `computer` | Finding buttons on drawn screens, and working through forms from screenshots. |
 | `check` | A check written for one model, from a file of its own, so Sonar knows nothing about any model. |
+| `startup` | How long an engine takes, from the command that starts it to the first token of its first answer. |
 | `trace` | What every machine's GPU runs during one forward pass, on one clock. |
-| `suite` | A fixed, named set of the above (data, with a SHA-256), into one directory; `--metadata` records the caller's identity for the run, `--node` each machine's model, kernel and driver, `--power-node` those and the energy and heat of every step. |
+| `suite` | A fixed, named set of the above (data, with a SHA-256), into one directory; `--metadata` records the caller's identity for the run, `--node` each machine's model, kernel and driver, `--power-node` those and the energy and heat of every step, `--startup` how long this start took, `--seats` how many requests the engine is configured to run at once. Tests past the engine's limits are not started. |
 | `compare` | Two results, or two suite runs step by step: Welch intervals, exact paired intervals, tolerances for metrics without one. |
 | `table` | The verdict: candidate, reference, candidate again. Headline rows judged against the candidate's own repeat and a recorded A/A floor. |
 | `spread` | Boot-to-boot spread of engine grids, one grid a boot. |
@@ -106,7 +108,7 @@ the mean over both boots of each side, with the boot term down to x0.707 of one 
 
 - vLLM request extras (`cache_salt`, `ignore_eos`, `min_tokens`, per-chunk usage with
   `continuous_usage_stats`) unless `--no-vllm`. With it, and always for `returning`, `rewrite`,
-  `repeatability`, `api`, `recall`, `sessions`, `agents`, `computer` and `check`, Sonar needs only
+  `repeatability`, `api`, `recall`, `climb`, `sessions`, `agents`, `computer` and `check`, Sonar needs only
   `/v1/chat/completions` and `/v1/models`. `score` also needs log-probabilities of a prompt from
   `/v1/completions`, and says so where a server has none;
 - `/metrics` counters and gauges (`vllm:*`) for step rates, acceptance, prefix-cache hits,
@@ -159,8 +161,9 @@ its tests answer:
 | Agents and computer use | Can it finish a job with tools and screens? | `agents`, `computer` |
 | Pacing and smoothness | Does text keep flowing while other requests arrive? | `run --mode poisson` at three rates, `stall` |
 | Concurrency and throughput | How fast is it, for one person and for many? | `run` with 1 to 64 streams, `rewrite`, `sessions` |
-| Long prompts | Can it read, search and remember very long prompts? | `prefill`, `recall`, `returning` |
+| Long prompts | Can it read, search and remember very long prompts? | `prefill`, `recall`, `returning`, or `climb` for all three |
 | API features | Do the parts of the API that apps rely on work? | `api` |
+| Startup | How soon can it answer after a start? | `startup` |
 | Energy | What does the speed cost in power? | power readings during `run` |
 
 The page counts how many tests of each category gave a result. It gives no overall score.
@@ -168,19 +171,25 @@ The page counts how many tests of each category gave a result. It gives no overa
 A record says whether its build is released. Unreleased builds are left out unless the page is
 built with `--private`; keep their records outside Git (`results/` is ignored) and pass the
 folder with `--extra`. A metric without a result needs a reason, which the page shows.
+A version that serves another model than the page is about, such as last month's weights, is imported
+with `--weights NAME`: the page says so and leaves its prompt score out of the comparison.
 
-To measure an engine, start it twice and run `site/suite.json` on each start. Every engine can be
+To measure an engine, start it twice and run `site/suite.json` on each start. Restart the machines
+before each, and start the engine once before the first, so that one-time work isn't counted. Every engine can be
 asked for all of it; one without tools, pictures or log-probabilities gets a reason instead of a
 figure. Expect about two hours each on four DGX Sparks: an hour is fixed, and half an hour goes
-into reading 8 million tokens for `returning`. An engine that reads 1,000 tokens a second, as one
-Spark may, needs about five. Name every Spark with `--power-node`, or with `--node` to leave power
+into reading 8 million tokens for `returning`. On one Spark run `site/suite-one-spark.json` instead,
+which ends within 30 minutes: one text read once, up to the engine's limit, answers all the questions about
+long prompts (`climb`), and it stops at 16 streams, the most any engine runs on one Spark. `site import` also takes a single start. Name every Spark with `--power-node`, or with `--node` to leave power
 out: the suite then records each one's model, kernel, NVIDIA driver, DGX OS and firmware, which the
 page shows beside the results. `site import` needs them, and refuses two starts that differ. Then
 make one record from both:
 
 ```sh
-python3 -m sonar suite http://127.0.0.1:8000 --suite site/suite.json --out runs/one \
-  --power-node spark-1 --power-node spark-2
+python3 -m sonar startup http://127.0.0.1:8000 --start "COMMAND THAT STARTS IT" --output one.json \
+  --node spark-1 --node spark-2
+python3 -m sonar suite http://127.0.0.1:8000 --suite site/suite.json --out runs/one --startup one.json \
+  --power-node spark-1 --power-node spark-2 --seats N
 python3 -m sonar site import runs/one runs/two \
   --engine ID --engine-version V --seats N --output FILE
 ```
@@ -231,7 +240,7 @@ turned on for the repository (source: GitHub Actions).
 
 Results are JSON (`.gz` to compress): `sonar-run/1`, `sonar-engine/1`, `sonar-model/1`,
 `sonar-prefill/1`, `sonar-stall/1`, `sonar-returning/1`, `sonar-rewrite/1`, `sonar-repeatability/1`,
-`sonar-api/1`, `sonar-score/1`, `sonar-recall/1`, `sonar-sessions/1`, `sonar-agents/1`,
+`sonar-api/1`, `sonar-score/1`, `sonar-recall/1`, `sonar-climb/1`, `sonar-sessions/1`, `sonar-agents/1`,
 `sonar-computer/1`, `sonar-check/1`, `sonar-trace/1` and `sonar-suite/1`; the engine page's data is
 `sonar-site-engines/2`, `sonar-site-lineup/1` and `sonar-site-record/1`; a kept recording is
 `sonar-recording/1`. Each result also names the Sonar that wrote it (`tool`) and the version of the

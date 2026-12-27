@@ -10,7 +10,7 @@
   const colour = (id) => `var(--s${(byId.get(id).slot - 1) % 8 + 1})`;
   const diamond = (id) => byId.get(id).slot > 8;
   // Versions of one engine share its colour. The newest has a full line and a full mark; older ones are broken and hollow.
-  const DASH = [null, "7 5", "2 5"], dash = (item) => DASH[Math.min(item.age, DASH.length - 1)];
+  const DASH = [null, "9 4", "7 5", "2 5", "9 4 2 4"], dash = (item) => DASH[Math.min(item.age, DASH.length - 1)];
   const key = (item) => `${item.engine}@${item.version}`;
   const hidden = { results: new Set(), passes: new Set() };  // older versions wait to be asked for
   for (const record of data.lineups.flatMap((l) => l.records)) if (record.age) hidden.results.add(key(record));
@@ -94,12 +94,12 @@
   const label = (item) => `${byId.get(item.engine).name} ${version(item)}`;
   // On a chart the name is enough, until two versions of an engine are on it.
   const named = (item, all) => all.filter((other) => other.engine === item.engine).length > 1 ? label(item) : byId.get(item.engine).name;
-  const tokens = (n) => n >= 1e6 ? `${number(n / 1e6)}M` : n >= 1024 ? `${n / 1024}K` : String(n);
+  const tokens = (n) => n >= 1e6 ? `${number(n % 1048576 ? n / 1e6 : n / 1048576)}M` : n >= 1024 ? `${n / 1024}K` : String(n);
   const range = (v, digits) => Array.isArray(v) ? `${number(v[1], digits)} to ${number(v[2], digits)}` : null;
   const mid = (v) => Array.isArray(v) ? v[0] : v;
 
   // Protocol 5 sessions record no setup; their charts keep the fixed descriptions.
-  const names = (rs, value) => rs.map((r) => `${named(r, rs)} ${value(r)}`).join(", ");
+  const names = (rs, value, among = rs) => rs.map((r) => `${named(r, among)} ${value(r)}`).join(", ");
   // panels: [field, title, scale shared with the panels of the same name, unit if not the chart's]
   const CHARTS = [
     { kind: "bars", metric: "agents", title: "Office jobs with tools",
@@ -107,11 +107,11 @@
       digits: 0, panels: [["done_pct", "Jobs done right (higher is better)", null, "%"], ["seconds", "Time for a finished job (lower is better)", null, "s"]],
       extra: (rs) => `Tool calls that made no sense: ${names(rs, (r) => `${r.metrics.agents.bad_calls} of ${number(r.metrics.agents.calls)}`)}.` },
     { kind: "bars", metric: "computer", title: "Working a computer from screenshots",
-      sub: (s) => `Finding a named button on ${s.found} drawn screens, and filling in a form over up to eight screens with clicks and typing.`,
+      sub: (s) => `Finding a named button on ${s.found} drawn screens, and filling in a form over up to eight screens with clicks and typing. How many it finds depends mostly on the model, so small differences say little about the engine.`,
       digits: 0, panels: [["found_pct", "Buttons found (higher is better)", "share", "%"], ["done_pct", "Forms finished (higher is better)", "share", "%"],
         ["seconds", "Time for a finished form (lower is better)", null, "s"], ["pictures_per_s", "Screenshots answered per second (higher is better)", null, "/s"]] },
-    { kind: "lines", metric: "mixed", title: "Everyday traffic, from quiet to busy",
-      sub: (s) => `Requests arrive at random moments whether or not the engine keeps up. ${number(100 * s.long_share)}% of them bring a ${tokens(s.long_tokens)}-token document. Where a line bends, the engine has reached its limit.`,
+    { kind: "lines", metric: "mixed", title: "Everyday traffic, from quiet to busy", single: "Everyday traffic",
+      sub: (s, at) => `Requests arrive at random moments whether or not the engine keeps up${at ? `, ${number(60 * at)} a minute on average` : ""}. ${number(100 * s.long_share)}% of them bring a ${tokens(s.long_tokens)}-token document.${at ? "" : " Where a line bends, the engine has reached its limit."}`,
       x: "Requests arriving per second", tick: (k) => k, panels: [
         ["first_p50_s", "First word of a short request: half wait longer", "first", "s"], ["first_p95_s", "First word of a short request: 1 in 20 waits longer", "first", "s"],
         ["token_p50_ms", "Time for each token after that: half are slower", "token", "ms"], ["token_p90_ms", "Time for each token after that: 1 in 10 is slower", "token", "ms"],
@@ -144,14 +144,19 @@
       digits: 1, panels: (s) => [["tps", "tokens per second (higher is better)", "tok/s"], ["first_s", "first turn’s first token (lower is better)", "s"], ["later_s", "later turns’ first token (lower is better)", "s"]]
         .flatMap(([field, title, unit]) => s.levels.map((level) => [`${field}_${level}`, `${level} conversations: ${title}`, field, unit])) },
     { kind: "lines", metric: "prefill", title: "Reading a new prompt",
-      sub: "Prompt tokens read per second, for prompts the engine has not seen before. Higher is better.",
+      sub: (s) => s && s.grows ? "One conversation grows to each length. New tokens read per second, counted by the time until the first word of the answer. Higher is better."
+        : "Prompt tokens read per second, for prompts the engine has not seen before. Higher is better.",
       x: "Prompt length in tokens", unit: "tok/s", tick: (k) => tokens(+k) },
     { kind: "lines", metric: "recall", title: "Finding facts in a long prompt",
       sub: (s) => `Each answer needs two notes from different places in the text, among many that look alike. ${s.asked} questions at each length, asked about facts from the start to the end. Higher is better.`,
       x: "Prompt length in tokens", unit: "%", tick: (k) => tokens(+k), top: 100 },
     { kind: "bars", metric: "returning", title: "Coming back to a long conversation",
-      sub: (s) => `Seconds until the first token of a long prompt (${s ? `${tokens(s.tokens)} tokens` : "about 170,000 tokens"}): the first time, and again after ${s ? `${s.conversations} different prompts like it have been read` : "191 other prompts like it"}. Lower is better.`,
+      sub: (s) => `Seconds until the first token of a long prompt (${s ? `${tokens(s.tokens)} tokens` : "about 170,000 tokens"}): the first time, and again after ${!s ? "191 other prompts like it" : s.conversations ? `${s.conversations} different prompts like it have been read` : "the conversation has grown to the engine’s limit and something else was asked in between. The second time brings a new question"}. Lower is better.`,
+      extra: (rs) => { const far = rs.filter((r) => r.reach && r.reach.again_s != null); return far.length ? `At each engine’s longest: ${names(far, (r) => `${number(r.reach.tokens)} tokens, read in ${number(r.reach.first_s)} s and back in ${number(r.reach.again_s, 1)} s`)}.` : ""; },
       unit: "s", digits: 1, panels: [["first_s", "First time"], ["again_s", "Coming back"]] },
+    { kind: "bars", metric: "startup", title: "Starting the engine",
+      sub: (s) => `Seconds from the start command to the first token of a short answer, ${s.restarted ? "right after the machine was restarted, with nothing left in memory" : "on a machine that may still have had files in memory"}. Work that is needed only once, such as converting the weights, was done before. Lower is better.`,
+      unit: "s", digits: 0, panels: [["listed_s", "Until the server lists its model", "start"], ["first_token_s", "Until the first token of its first answer", "start"]] },
     { kind: "lines", metric: "energy", title: "Energy for the text written",
       sub: "Joules for every 1,000 tokens written during the steady stream of requests, for all machines together. Lower is better.",
       x: "Requests running at once", unit: "J", tick: (k) => k,
@@ -160,7 +165,15 @@
   const UNITS = { s: "seconds", ms: "milliseconds", "tok/s": "tokens per second", J: "joules per 1,000 tokens", "%": "percent", "/s": "each second", "": "a share of 1" };
   const setup = (records, metric) => ((records.find((r) => (r.setup || {})[metric]) || {}).setup || {})[metric];
   const panels = (spec, records) => typeof spec.panels === "function" ? spec.panels(setup(records, spec.metric)) : spec.panels;
-  const values = (r, spec, field) => field ? r.metrics[spec.metric][field] : r.metrics[spec.metric];
+  const values = (r, spec, field) => {
+    const found = field ? r.metrics[spec.metric][field] : r.metrics[spec.metric];
+    return spec.at && found ? found[spec.at] : found;
+  };
+  // Lines measured at a single point say nothing as lines: they become bars.
+  const asDrawn = (spec, records) => {
+    const keys = spec.kind === "lines" && spec.panels && records.length ? [...new Set(panels(spec, records).flatMap(([field]) => keysOf(spec, records, field)))] : [];
+    return keys.length === 1 ? { ...spec, kind: "bars", at: keys[0], digits: 1, title: spec.single || spec.title } : spec;
+  };
 
   const nice = (max) => {
     const step = 10 ** Math.floor(Math.log10(max / 4));
@@ -178,7 +191,7 @@
   function lines(spec, records, field, title, unit, width) {
     const keys = keysOf(spec, records, field), of = (r) => values(r, spec, field) || {};
     const wide = width >= 620 && !field;
-    const m = { l: 44, r: wide ? 150 : 14, t: 12, b: 44 };
+    const m = { l: 44, r: wide ? Math.max(150, 34 + 7 * Math.max(...records.map((r) => named(r, records).length))) : 14, t: 12, b: 44 };
     const h = field ? 230 : 320, w = width - m.l - m.r, ph = h - m.t - m.b;
     const { size, top } = nice(spec.top || Math.max(1e-9, ...together(spec.panels || [], field).flatMap((f) => records.flatMap((r) => Object.values(values(r, spec, f) || {}).map(mid)))));
     const digits = top < 5 ? 2 : top < 100 ? 1 : 0;
@@ -245,7 +258,7 @@
 
   function bars(spec, records, field, title, unit, width) {
     records = records.filter((r) => values(r, spec, field) !== undefined);
-    const rowH = 30, left = records.some((r) => named(r, records) !== byId.get(r.engine).name) ? 146 : 112, right = 56, h = records.length * rowH + 4;
+    const rowH = 30, left = Math.max(112, 16 + Math.round(6.4 * Math.max(0, ...records.map((r) => named(r, records).length)))), right = 56, h = records.length * rowH + 4;
     const every = together(panels(spec, records), field).flatMap((f) => records.map((r) => values(r, spec, f))).filter((v) => v !== undefined);
     const max = unit === "%" ? 100 : Math.max(...every.map((v) => Array.isArray(v) ? v[2] : v), 1e-9);
     const digits = max < 10 ? 2 : spec.digits;
@@ -257,7 +270,7 @@
       const row = el("svg:g", { class: "row", tabindex: 0, role: "img", "aria-label": `${name}: ${text}` },
         el("svg:rect", { class: "hit", x: 0, y, width, height: rowH - 2 }),
         el("svg:text", { class: "name", x: 0, y: y + 18, text: name }),
-        el("svg:path", { class: "bar", fill: colour(r.engine), "fill-opacity": [1, .55, .3][Math.min(r.age, 2)],
+        el("svg:path", { class: "bar", fill: colour(r.engine), "fill-opacity": [1, .7, .5, .35, .2][Math.min(r.age, 4)],
           d: `M${left} ${y + 6}h${wide - c}q${c} 0 ${c} ${c}v${16 - 2 * c}q0 ${c} ${-c} ${c}h${-(wide - c)}z` }));
       let tail = wide;
       if (Array.isArray(v) && W(v[2]) - W(v[1]) > 3) {
@@ -305,8 +318,9 @@
   function card(spec) {
     const all = shown(), records = all.filter((r) => r.metrics[spec.metric]);
     const about = setup(records, spec.metric);
+    spec = asDrawn(spec, records);
     const node = el("article", { class: "card" }, el("h4", { text: spec.title }),
-      el("p", { class: "sub", text: typeof spec.sub === "function" ? (records.length ? spec.sub(about) : "") : spec.sub }));
+      el("p", { class: "sub", text: typeof spec.sub === "function" ? (records.length ? spec.sub(about, spec.at) : "") : spec.sub }));
     if (records.length) {
       const inner = $("charts").clientWidth - (innerWidth <= 600 ? 34 : 50);
       if (spec.kind === "lines" && records.length > 1) node.append(el("ul", { class: "legend" }, ...records.map((r) => {
@@ -321,15 +335,20 @@
         // No panel left alone on a row, and pairs that share a scale side by side.
         const columns = fit === 3 && shownPanels.length % 2 === 0 ? 2 : fit;
         node.append(el("div", { class: "panels", style: `grid-template-columns:repeat(${columns},minmax(0,1fr))` },
-          ...shownPanels.map(([field, title, , unit]) => el("div", { class: "panel" }, el("h5", {}, title, spec.kind === "lines" && unit && unit !== spec.unit ? el("span", { class: "unit", text: `, ${UNITS[unit]}` }) : null),
+          ...shownPanels.map(([field, title, , unit]) => el("div", { class: "panel" }, el("h5", {}, title, (spec.kind === "lines" || spec.at) && unit && unit !== spec.unit ? el("span", { class: "unit", text: `, ${UNITS[unit]}` }) : null),
             draw(spec, records, field, title, unit || spec.unit, (inner - 32 * (columns - 1)) / columns)))));
       }
       const extra = spec.extra && spec.extra(records, about);
       if (extra) node.append(el("p", { class: "gaps", text: extra }));
       const refusing = records.filter((r) => ((r.limits || {})[spec.metric] || []).length);
       const lengths = ["prefill", "recall"].includes(spec.metric);
-      if (refusing.length) node.append(el("p", { class: "gaps", text: `${lengths ? "Too long for the engine as it was set up" : "Turned requests away at this many at once"}: ${
-        names(refusing, (r) => r.limits[spec.metric].map(lengths ? tokens : String).join(", ").replace(/, ([^,]*)$/, " and $1"))}.` }));
+      if (refusing.length) node.append(el("p", { class: "gaps", text: `${lengths ? "Too long for the engine as it was set up" : spec.metric === "mixed" ? "Not run, because the engine fell far behind at a lower rate (requests a second)" : "Turned requests away at this many at once"}: ${
+        names(refusing, (r) => r.limits[spec.metric].map(lengths ? tokens : String).join(", ").replace(/, ([^,]*)$/, " and $1"), records)}.` }));
+      const waiting = spec.metric === "steady" ? records.filter((r) => ((r.limits || {}).waiting || []).length) : [];
+      if (waiting.length) node.append(el("p", { class: "gaps", text: `Not run, because the engine was already full with fewer streams: ${names(waiting, (r) => r.limits.waiting.join(" and "), records)}.` }));
+      const slow = lengths ? records.filter((r) => (r.reach || {}).too_long_s) : [];
+      if (slow.length) node.append(el("p", { class: "gaps", text: `Left out, because it would take too long at the speed measured: ${
+        names(slow, (r) => Object.entries(r.reach.too_long_s).map(([size, s]) => `${tokens(+size)} (about ${number(s / 60)} more minutes)`).join(", "), records)}.` }));
     }
     node.append(...missing(all, spec.metric));
     if (records.length) node.append(numbers(spec, records));
@@ -354,9 +373,11 @@
       about: () => "Each feature is tried once on each start of the engine, and works only if it worked every time." },
   ];
   function scoring(records, metric) {
-    const scored = records.filter((r) => r.metrics[metric]).map((r) => r.metrics[metric].mean);
+    const every = records.filter((r) => r.metrics[metric]), older = every.filter((r) => r.weights);
+    const scored = every.filter((r) => !r.weights).map((r) => r.metrics[metric].mean);
     return "Prompt score: how well each engine predicts every next token of the same text. The same weights and arithmetic should give the same score."
       + (scored.length > 1 ? ` These differ by ${number(Math.max(...scored) - Math.min(...scored), 4)} at most.` : "")
+      + (older.length ? ` ${names(older, (r) => `serves ${r.weights}`)}: other weights, so another score.` : "")
       + " We don’t have a score from DeepSeek’s own code yet, so this shows that the engines agree, not that they are exact.";
   }
   function outcomes(wanted) {
@@ -446,7 +467,10 @@
     $("lineup-sub").textContent = lineup ? `${setup.about}. Measured on ${day(lineup.date)}. ${lineup.hardware}. ${lineup.client}.`
       : `${setup.about}. Nothing is measured on this setup yet.`;
     $("notes-part").hidden = !lineup;
-    $("notes").replaceChildren(...(lineup ? lineup.notes : []).map((text) => el("li", {}, el("span", { text }))) );
+    const special = (key, says) => (lineup ? lineup.records : []).filter((r) => r[key]).map((r) => `${label(r)} ${says(r)}`);
+    $("notes").replaceChildren(...(lineup ? lineup.notes : []).concat(
+      special("weights", (r) => `serves ${r.weights} and not the model this page is about. Its speed compares; its answers and its score don’t.`),
+      special("continued", () => "did its last tests after a second start, because the first run was cut short.")).map((text) => el("li", {}, el("span", { text }))) );
     tests();
     picture(setup);
     glance(setup);

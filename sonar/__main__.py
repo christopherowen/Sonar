@@ -14,13 +14,14 @@ import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
-from . import (SCHEMA, __version__, acceptance, agents, api, behaviour, canonical, check, computer, determinism, engine,
+from . import (SCHEMA, __version__, acceptance, agents, api, behaviour, canonical, check, climb, computer, determinism, engine,
                load, machines, matrix, model_evidence, power, prefill, probes, prompts, recall, repeatability, report, returning,
-               rewrite, score, sessions, site, stall, streams, suite, trace, verdict, versions, workload)
+               rewrite, score, sessions, site, stall, startup, streams, suite, trace, verdict, versions, workload)
 
 # The tests that need nothing beyond a chat server, each a module with its own arguments.
-ANY_ENGINE = (repeatability, returning, rewrite, api, score, recall, sessions, agents, computer, check)
+ANY_ENGINE = (repeatability, returning, rewrite, api, score, recall, sessions, agents, computer, check, startup, climb)
 
 _SCALAR_ARRAY_RE = re.compile(
     r"\[\n\s+((?:(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null|\"[^\"\\\n]*\"),?\n\s+)+)\]"
@@ -334,6 +335,11 @@ def command_stall(args: argparse.Namespace) -> int:
 
 def command_suite(args: argparse.Namespace) -> int:
     definition = suite.load(args.suite)
+    if args.resume:
+        try:
+            suite.interrupted(Path(args.out), definition, args.label)
+        except ValueError as error:
+            raise SystemExit(f"--resume: {error}") from error
     metadata = None
     if args.metadata:
         with open(args.metadata, encoding="utf-8") as handle:
@@ -348,6 +354,14 @@ def command_suite(args: argparse.Namespace) -> int:
             raise SystemExit(f"--power-node: {error}") from error
     nodes = list(dict.fromkeys([*args.node, *args.power_node]))
     described = {}
+    started_up = None
+    if args.startup:
+        try:
+            started_up = versions.present(read_json(args.startup))
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"--startup: {error}") from error
+        if canonical(started_up.get("schema")) != startup.SCHEMA or started_up["summary"]["error"]:
+            raise SystemExit(f"--startup: {args.startup} is not the result of a start that worked")
     if nodes:
         try:
             described = {"machines": machines.describe(nodes)}
@@ -371,11 +385,12 @@ def command_suite(args: argparse.Namespace) -> int:
                 progress("sonar: only GPU power can be read here; on a DGX Spark, "
                          "'sudo python3 sonar/power_sensor.py on' turns on the whole machine's sensor")
         index = suite.run(main, args.url, definition, args.out, label=args.label, corpus=args.corpus,
-                          metadata=metadata, log=progress, model_evidence=model_evidence.from_environment(), **options, **described)
+                          metadata=metadata, log=progress, model_evidence=model_evidence.from_environment(), startup=started_up,
+                          longest=args.longest, seats=args.seats, resume=args.resume, **options, **described)
     finally:
         if options:
             watch.close()
-    failed = [step["id"] for step in index["steps"] if step["exit"] != 0]
+    failed = [step["id"] for step in index["steps"] if step["exit"] != 0 and not step.get("left_out")]
     if index.get("model_evidence", {}).get("required_evidence_passed") is False and "model" not in failed:
         failed.append("model-required-evidence")
     print(json.dumps({"summary": "sonar suite", "suite": definition["name"],
@@ -531,6 +546,14 @@ def build_parser() -> argparse.ArgumentParser:
     fixed.add_argument("--node", action="append", default=[], metavar="MACHINE",
                        help="record this machine's model, kernel and NVIDIA driver, 'local' or an ssh name (repeat for each "
                             "one that serves the model; every --power-node is recorded too)")
+    fixed.add_argument("--startup", metavar="JSON", help="keep this result of 'sonar startup', for the start being measured, with the run")
+    fixed.add_argument("--longest", type=int, metavar="TOKENS",
+                       help="the longest prompt the engine is configured to take, when its model list doesn't say; "
+                            "nothing longer is tried")
+    fixed.add_argument("--seats", type=int, metavar="N",
+                       help="requests the engine is configured to run at once; one closed loop above that is run, not every one")
+    fixed.add_argument("--resume", action="store_true",
+                       help="go on with a run that was cut short, in the same --out: the steps it finished are kept, the others run now")
     fixed.add_argument("--power-node", action="append", default=[], metavar="MACHINE",
                        help="record power and heat on this machine, 'local' or an ssh name (repeat for each one that "
                             "serves the model)")
@@ -557,10 +580,12 @@ def build_parser() -> argparse.ArgumentParser:
     add_probe(sub, "api", api, "which parts of the chat API work: streaming, tools, JSON, images, reasoning, counters")
     add_probe(sub, "score", score, "how well the served model predicts a fixed text (needs log-probabilities of a prompt)")
     add_probe(sub, "recall", recall, "facts found anywhere in prompts up to 1M tokens, and the time to read them")
+    add_probe(sub, "climb", climb, "one conversation that grows to the engine's limit: reading speed, facts, and coming back")
     add_probe(sub, "sessions", sessions, "many long conversations at once, each with several turns")
     add_probe(sub, "agents", agents, "small office jobs done with simulated tools, judged by the records they leave")
     add_probe(sub, "computer", computer, "finding buttons on drawn screens and working through a form")
     add_probe(sub, "check", check, "a check written for one model, from a Python file")
+    add_probe(sub, "startup", startup, "how long an engine takes from its start command to its first token")
     add_probe(sub, "trace", trace, "what every Spark's GPU does during one forward pass (needs trace/ loaded into the engine)")
     add_probe(sub, "streams", streams, "N concurrent streams with N distinct prompts (a quick burst)")
     add_probe(sub, "acceptance", acceptance, "speculative-decoding acceptance per prompt, one prompt at a time")

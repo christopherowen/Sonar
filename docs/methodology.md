@@ -249,6 +249,10 @@ server says it reused the prompt: otherwise equal text is `unverified`, since a 
 reading would give it too. `repeatable` is false when any pair differs or fails, null when
 some could not be judged.
 
+`sonar run` keeps a digest of every answer in its per-request table. A suite without `repeatability`
+uses those: its closed loops ask the same questions at one, four and sixteen streams at temperature 0,
+and the page compares each question's answer alone with its answers at the busier levels.
+
 ## Coming back to a conversation
 
 `sonar returning` reads 192 different prompts of 131,072 tokens (`--conversations`; the engine
@@ -267,6 +271,28 @@ of the right shape. The five crates asked about sit near the start, the end and 
 between. All five go in one request, so an engine reads each length once whether or not it keeps
 prompts. `bay_right` tells an engine that lost the second note from one that lost both. A length
 the server refuses is its limit, not a failure.
+
+## One conversation that grows
+
+`sonar climb` answers three questions with one text: how fast an engine reads, whether it finds
+facts, and what it still has when a conversation comes back. The text grows to 16,384, 65,536,
+262,144, 524,288 and 1,048,576 tokens (`--sizes`). Every step sends all of it again with more at the
+end and asks five questions like those of `sonar recall`, about facts from the start to the end. An
+engine that keeps prompts reads only what is new, so a million tokens cost one reading and not
+several; `read_tps` counts the new tokens only. An engine that keeps nothing reads everything again,
+and its figure shows that, as its users would notice it.
+
+It ends at the longest prompt the engine takes, which it asks for first; when that lies between two
+lengths, the last step is the limit itself. With `--time-limit` it works out from the last
+step's speed how long the next would take, and doesn't send one that would not end in time: the
+result says how many seconds it would need. Whatever is still going shortly before the limit is
+given up, and the rest is kept.
+
+Then a short question about something else goes in between, and the conversation comes back with five
+new questions, at 65,536 tokens (`--again`) and at its longest. The questions are new because an engine
+may keep the end of a prompt it has seen and answer the same words at once, which says little about
+going on with a conversation. Last, the 65,536-token prompt is sent once more word for word, to see
+whether its answer is the same.
 
 ## Many long conversations
 
@@ -288,7 +314,8 @@ screenshot after every action.
 
 Both ask as much of the model as of the engine. Engines that serve one model should do equally
 well, so a lower count points at the chat template, the parsing of tool calls or the arithmetic.
-An engine that refuses every request with tools, or with pictures, is `supported` false.
+An engine that refuses every request with tools, or the first picture, is `supported` false; without
+pictures `sonar computer` stops there and sends nothing more.
 
 ## The prompt score
 
@@ -350,8 +377,34 @@ prompt costs everybody else. Three rates, and not one, show where an engine reac
 
 Some engines queue a request they have no room for, others answer 429 or 503. `turned_away`
 counts those, as long as a later request was answered; an engine that stopped answering has
-broken. Such a request met no target. In a closed loop its client waits a second before it asks
+broken. Such a request met no target. The checks written for one model ask a full server again,
+because they count answers and not time. In a closed loop its client waits a second before it asks
 again, and the page gives no speed for that load, since fewer requests ran than were asked for.
+
+A suite asks for the engine's own limits before its first step, and plans around them. The longest
+prompt comes from `max_model_len` in the model list, or from `--longest` where a server doesn't say.
+Nothing longer is sent: `prefill`, `recall`, `climb` and `api` leave those lengths out, and a test
+that needs them doesn't start. How many requests an engine runs at once is stated nowhere, so give
+`--seats` from its configuration. Of the closed loops with more streams than that, only the first
+runs: it shows what waiting for a seat costs, and more streams would only wait longer. `suite.json`
+keeps the limits, and the page names what they ruled out.
+
+In a suite, a step with `"unless_behind": "ID"` runs only if the engine kept up in step ID, at a
+lower arrival rate. It has fallen behind when more than a quarter of the requests that came in the
+window were still unanswered as it closed. Any higher rate then only adds to the backlog, which can
+take hours to clear, so the step is left out and `suite.json` and the page say why.
+
+A suite's `limit_s` is the most seconds its steps may take together, and a step's `needs_s` about how
+many it takes. A step that no longer fits is left out, so a slow engine loses the last tests, not the
+evening; put the most telling ones first. `time_left` names the argument that tells a step how many seconds are
+left: `climb` goes last in `site/suite-one-spark.json` and takes what the other tests leave, so every
+category is measured first and a fast engine gets further. `without` names the page's tests that a suite doesn't have.
+
+A step that fails doesn't end the suite; `suite.json` keeps its reason. A run that was cut short, by
+a fault or a machine that went down, goes on with `--resume` and the same `--out`, suite, label and
+engine limits: the finished steps are kept and only the others run. `limit_s` then counts from the
+new start. `continued` in `suite.json` says when that was and how many steps it found, and the page
+says that the tests took two starts.
 
 ## Rewriting a file
 
@@ -387,6 +440,20 @@ compares with like:
   so the engine page does not draw it.
 
 A step whose readings stopped for ten seconds has no figure. `power.json` keeps them all.
+
+## Starting the engine
+
+`startup URL --start COMMAND` runs the command that starts the engine and asks for the model list
+twice a second. A server that lists its model may still be loading, so the clock stops at the first
+token of a short answer; requests refused with 503 before that are sent again. Both times are kept.
+The command may return or be the server itself, and it is left running. It isn't recorded.
+
+Two things decide most of the time besides the engine. After a restart of the machine no weights are
+left in memory, so restart it before every start you compare; `--node MACHINE` notes how long each
+machine had been up, and the engine page says whether it had just been restarted (less than half an
+hour). And the first start of all may convert the weights or compile kernels. That belongs to setting
+the engine up, so start it once before the start that counts. `suite --startup FILE` keeps the result
+with the run it belongs to.
 
 ## The machines
 

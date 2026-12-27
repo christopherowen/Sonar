@@ -7,6 +7,8 @@ import gzip
 import io
 import json
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -264,6 +266,11 @@ class SiteTest(unittest.TestCase):
         entry = made()
         self.assertEqual((entry["limits"]["steady"], entry["metrics"]["steady"]["group"]), ([16], {"8": [5.0, 5.0, 5.0]}))
         self.assertEqual((entry["metrics"]["mixed"]["turned_away_pct"], entry["metrics"]["mixed"]["met_pct"]), ({"1": [25.0] * 3}, {"1": [50] * 3}))
+        steps[1] = step("c16", 0, 0, concurrency=16)
+        slow = json.loads((folder / "c16.json").read_text())
+        slow["summary"]["latency"]["per_user_tps"] = {"n": 0}  # no request began inside the window
+        self.write("c16.json", slow, root=folder)
+        self.assertEqual({name: list(points) for name, points in made()["metrics"]["steady"].items()}, {"group": ["8", "16"], "each": ["8"]})
         steps[1] = step("c16", 20, 21, concurrency=16)  # one failed for another reason
         with self.assertRaisesRegex(site.SiteError, r"no steady \(start: step c16 failed\)"):
             made()
@@ -279,6 +286,12 @@ class SiteTest(unittest.TestCase):
         page = out.read_text(encoding="utf-8")
         self.assertNotIn("SONAR:", page)
         self.assertIsNone(re.search(r"""(?:src|href)=["'](?!https://|#|data:)""", page))  # one file, nothing beside it
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node to read JavaScript")
+    def test_the_pages_script_is_valid(self):
+        for script in sorted((Path(site.__file__).parent / "page").glob("*.js")):
+            checked = subprocess.run(["node", "--check", str(script)], capture_output=True, text=True)
+            self.assertEqual(checked.returncode, 0, checked.stderr)
 
 
 if __name__ == "__main__":

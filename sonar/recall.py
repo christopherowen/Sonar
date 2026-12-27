@@ -15,7 +15,7 @@ import json
 import random
 import time
 
-from . import chat, client, report
+from . import chat, client, engine, report
 
 SCHEMA = "sonar-recall/1"
 CREATURES = ("HERON", "OTTER", "LYNX", "PUFFIN", "BADGER", "GECKO", "MARTEN", "OSPREY")
@@ -77,12 +77,16 @@ def grade(answer: str, questions: list[dict]) -> list[dict]:
 
 
 def run(base_url: str, model: str, sizes: list[int], *, max_tokens: int = 1024, seed: int = 1,
-        extra_body: dict | None = None, log=lambda message: None) -> list[dict]:
+        extra_body: dict | None = None, longest: int | None = None, log=lambda message: None) -> list[dict]:
     sizer, rows = chat.Sizer(base_url, model, extra_body), []
     for index, size in enumerate(sizes):
         lines, questions = notes(seed * 1000 + index)
         asking = question(questions)
-        row = {"size": size, "prompt_tokens": None, "ttft_s": None, "answers": [], "refused": None, "error": None}
+        row = {"size": size, "prompt_tokens": None, "ttft_s": None, "answers": [], "refused": chat.beyond(size, longest), "error": None}
+        if row["refused"]:
+            rows.append(row)
+            log(f"sonar: recall {size}: {row['refused']}")
+            continue
         try:
             text, spare = sizer.document(size - NOTE_TOKENS * len(lines), seed * 1000 + index, asking)
         except chat.ChatError as error:
@@ -120,6 +124,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--sizes", default="16384,65536,262144,524288,1000000", help="prompt sizes in tokens, comma-separated")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--seed", type=int, default=1, help="picks the text, the notes and the questions")
+    parser.add_argument("--longest", type=int, metavar="TOKENS",
+                        help="the longest prompt the engine takes, when it doesn't say so itself; a longer one is never sent")
     parser.add_argument("--extra-body", help="JSON merged into every request body")
     parser.add_argument("--model", help="model id (default: the server's first)")
     parser.add_argument("--label", help="name for tables")
@@ -133,7 +139,7 @@ def command(args: argparse.Namespace) -> int:
     extra = json.loads(args.extra_body) if args.extra_body else {}
     workload = {"sizes": [int(size) for size in args.sizes.split(",")], "max_tokens": args.max_tokens, "seed": args.seed}
     model = args.model or model_id(args.url)
-    rows = run(args.url, model, **workload, extra_body=extra, log=progress)
+    rows = run(args.url, model, **workload, extra_body=extra, longest=args.longest or engine.max_model_len(args.url), log=progress)
     summary = summarize(rows)
     finish(args, SCHEMA, began, model, workload | {"extra_body": extra},
            {"summary": summary, "lengths": rows, "seconds": round(time.monotonic() - clock, 1)}, summary)
