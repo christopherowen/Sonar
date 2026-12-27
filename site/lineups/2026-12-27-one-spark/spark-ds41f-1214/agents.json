@@ -1,0 +1,515 @@
+{
+ "schema": "sonar-agents/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "agents/1",
+ "started_utc": "2026-12-27T19:26:53+00:00",
+ "label": "1214 start 1-agents",
+ "server": {
+  "url": "http://127.0.0.1:18103",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "rounds": 1,
+  "together": 4,
+  "max_tokens": 4096,
+  "max_turns": 24,
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "right": 6,
+  "total": 6,
+  "bad_calls": 0,
+  "calls": 46,
+  "seconds": 164.245,
+  "turns": 4.0,
+  "done_per_minute": 1.300549843572755,
+  "supported": true,
+  "failed": 0,
+  "first_error": null
+ },
+ "jobs": [
+  {
+   "job": "refund",
+   "right": true,
+   "finished": true,
+   "turns": 4,
+   "bad_calls": 0,
+   "completion_tokens": 276,
+   "actions": [
+    {
+     "tool": "find_orders",
+     "args": {
+      "customer": "Dario Mott"
+     },
+     "said": "[\"B5547\", \"B3388\", \"B5763\"]",
+     "bad": false
+    },
+    {
+     "tool": "get_order",
+     "args": {
+      "order": "B5547"
+     },
+     "said": "{\"items\": [{\"name\": \"desk lamp\", \"price\": 35.5}, {\"name\": \"tea towel\", \"price\": 7.25}], \"delivery\": 4.95, \"delivered\": \"2031-02-11\"}",
+     "bad": false
+    },
+    {
+     "tool": "get_order",
+     "args": {
+      "order": "B3388"
+     },
+     "said": "{\"items\": [{\"name\": \"extension lead\", \"price\": 12.0}], \"delivery\": 4.95, \"delivered\": \"2031-05-02\"}",
+     "bad": false
+    },
+    {
+     "tool": "get_order",
+     "args": {
+      "order": "B5763"
+     },
+     "said": "{\"items\": [{\"name\": \"notebook\", \"price\": 3.75}, {\"name\": \"desk lamp\", \"price\": 41.5}], \"delivery\": 4.95, \"delivered\": \"2031-05-10\"}",
+     "bad": false
+    },
+    {
+     "tool": "refund",
+     "args": {
+      "order": "B5763",
+      "amount": 41.5
+     },
+     "said": "\"refunded\"",
+     "bad": false
+    }
+   ],
+   "seconds": 111.287,
+   "error": null
+  },
+  {
+   "job": "meeting",
+   "right": true,
+   "finished": true,
+   "turns": 3,
+   "bad_calls": 0,
+   "completion_tokens": 705,
+   "actions": [
+    {
+     "tool": "busy",
+     "args": {
+      "person": "Amal",
+      "day": "Tuesday"
+     },
+     "said": "[\"10:30-11:00\", \"11:30-12:00\", \"12:30-13:00\", \"13:00-13:30\", \"15:30-16:00\"]",
+     "bad": false
+    },
+    {
+     "tool": "busy",
+     "args": {
+      "person": "Britt",
+      "day": "Tuesday"
+     },
+     "said": "[\"11:00-11:30\", \"11:30-12:00\", \"13:00-13:30\", \"14:00-14:30\", \"16:00-16:30\"]",
+     "bad": false
+    },
+    {
+     "tool": "busy",
+     "args": {
+      "person": "Cosmo",
+      "day": "Tuesday"
+     },
+     "said": "[\"09:00-09:30\", \"09:30-10:00\", \"11:00-11:30\", \"14:30-15:00\", \"15:00-15:30\"]",
+     "bad": false
+    },
+    {
+     "tool": "busy",
+     "args": {
+      "person": "Amal",
+      "day": "Wednesday"
+     },
+     "said": "[\"09:30-10:00\", \"13:00-13:30\", \"14:30-15:00\", \"15:00-15:30\", \"15:30-16:00\"]",
+     "bad": false
+    },
+    {
+     "tool": "busy",
+     "args": {
+      "person": "Britt",
+      "day": "Wednesday"
+     },
+     "said": "[\"09:00-09:30\", \"10:30-11:00\", \"12:00-12:30\", \"12:30-13:00\", \"16:00-16:30\"]",
+     "bad": false
+    },
+    {
+     "tool": "busy",
+     "args": {
+      "person": "Cosmo",
+      "day": "Wednesday"
+     },
+     "said": "[\"09:30-10:00\", \"10:00-10:30\", \"10:30-11:00\", \"15:30-16:00\", \"16:00-16:30\"]",
+     "bad": false
+    },
+    {
+     "tool": "book",
+     "args": {
+      "day": "Wednesday",
+      "start": "11:00",
+      "minutes": 60
+     },
+     "said": "\"booked\"",
+     "bad": false
+    }
+   ],
+   "seconds": 246.537,
+   "error": null
+  },
+  {
+   "job": "settings",
+   "right": true,
+   "finished": true,
+   "turns": 4,
+   "bad_calls": 0,
+   "completion_tokens": 514,
+   "actions": [
+    {
+     "tool": "list_files",
+     "args": {},
+     "said": "[\"services/gateway.conf\", \"services/parcel.conf\", \"services/beacon.conf\", \"jobs/nightly.conf\", \"jobs/weekly.conf\", \"README\"]",
+     "bad": false
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "path": "services/gateway.conf"
+     },
+     "said": "\"listen = 8080\\nparcel_url = http://parcel.local:7308\\nbeacon_url = http://beacon.local:7308\"",
+     "bad": false
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "path": "services/parcel.conf"
+     },
+     "said": "\"name = parcel\\nport = 7308\\nworkers = 4\"",
+     "bad": false
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "path": "services/beacon.conf"
+     },
+     "said": "\"name = beacon\\nport = 7308\\nworkers = 2\"",
+     "bad": false
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "path": "jobs/nightly.conf"
+     },
+     "said": "\"at = 02:30\\ntarget = http://parcel.local:7308/export\\nretries = 3\"",
+     "bad": false
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "path": "jobs/weekly.conf"
+     },
+     "said": "\"at = 04:00\\ntarget = http://beacon.local:7308/export\\nretries = 3\"",
+     "bad": false
+    },
+    {
+     "tool": "read_file",
+     "args": {
+      "path": "README"
+     },
+     "said": "\"parcel and beacon run on hosts of their own, so they may use one port number.\"",
+     "bad": false
+    },
+    {
+     "tool": "replace_line",
+     "args": {
+      "path": "services/gateway.conf",
+      "line": "parcel_url = http://parcel.local:7308",
+      "new_line": "parcel_url = http://parcel.local:7913"
+     },
+     "said": "\"replaced\"",
+     "bad": false
+    },
+    {
+     "tool": "replace_line",
+     "args": {
+      "path": "services/parcel.conf",
+      "line": "port = 7308",
+      "new_line": "port = 7913"
+     },
+     "said": "\"replaced\"",
+     "bad": false
+    },
+    {
+     "tool": "replace_line",
+     "args": {
+      "path": "jobs/nightly.conf",
+      "line": "target = http://parcel.local:7308/export",
+      "new_line": "target = http://parcel.local:7913/export"
+     },
+     "said": "\"replaced\"",
+     "bad": false
+    }
+   ],
+   "seconds": 178.325,
+   "error": null
+  },
+  {
+   "job": "stock",
+   "right": true,
+   "finished": true,
+   "turns": 3,
+   "bad_calls": 0,
+   "completion_tokens": 453,
+   "actions": [
+    {
+     "tool": "minimums",
+     "args": {},
+     "said": "{\"bolts\": 39, \"brackets\": 37, \"anchors\": 22, \"screws\": 35, \"hinges\": 21}",
+     "bad": false
+    },
+    {
+     "tool": "count_stock",
+     "args": {
+      "place": "shop"
+     },
+     "said": "{\"bolts\": 34, \"brackets\": 22, \"anchors\": 11, \"screws\": 38, \"hinges\": 21}",
+     "bad": false
+    },
+    {
+     "tool": "count_stock",
+     "args": {
+      "place": "east"
+     },
+     "said": "{\"bolts\": 59, \"brackets\": 87, \"anchors\": 42, \"screws\": 70, \"hinges\": 49}",
+     "bad": false
+    },
+    {
+     "tool": "count_stock",
+     "args": {
+      "place": "west"
+     },
+     "said": "{\"bolts\": 80, \"brackets\": 56, \"anchors\": 81, \"screws\": 47, \"hinges\": 70}",
+     "bad": false
+    },
+    {
+     "tool": "move_stock",
+     "args": {
+      "item": "bolts",
+      "source": "west",
+      "target": "shop",
+      "count": 5
+     },
+     "said": "\"moved\"",
+     "bad": false
+    },
+    {
+     "tool": "move_stock",
+     "args": {
+      "item": "brackets",
+      "source": "east",
+      "target": "shop",
+      "count": 15
+     },
+     "said": "\"moved\"",
+     "bad": false
+    },
+    {
+     "tool": "move_stock",
+     "args": {
+      "item": "anchors",
+      "source": "west",
+      "target": "shop",
+      "count": 11
+     },
+     "said": "\"moved\"",
+     "bad": false
+    }
+   ],
+   "seconds": 162.972,
+   "error": null
+  },
+  {
+   "job": "fault",
+   "right": true,
+   "finished": true,
+   "turns": 10,
+   "bad_calls": 0,
+   "completion_tokens": 761,
+   "actions": [
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "search",
+      "page": 1
+     },
+     "said": "{\"page\": 1, \"pages\": 3, \"lines\": \"INFO handled request 74360 in 17 ms\\nINFO handled request 88794 in 43 ms\\nWARN cache nearly full (87%)\\nINFO handled request 13517 in 7 ms\\nINFO handled request 25915 in 24 ms\\nINFO handled request 20382 in 55 ms\\nINFO handled request 22562 in 24 ms\\nINFO handled request 43675 in 21 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "search",
+      "page": 2
+     },
+     "said": "{\"page\": 2, \"pages\": 3, \"lines\": \"INFO handled request 60880 in 40 ms\\nINFO handled request 87899 in 8 ms\\nINFO handled request 67349 in 11 ms\\nINFO handled request 71694 in 14 ms\\nINFO handled request 27210 in 12 ms\\nINFO handled request 66675 in 6 ms\\nINFO handled request 52620 in 32 ms\\nINFO handled request 87313 in 29 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "search",
+      "page": 3
+     },
+     "said": "{\"page\": 3, \"pages\": 3, \"lines\": \"INFO handled request 21779 in 47 ms\\nINFO handled request 14764 in 11 ms\\nINFO handled request 92506 in 13 ms\\nINFO handled request 29276 in 12 ms\\nERROR call to mailer timed out\\nINFO handled request 92257 in 29 ms\\nINFO handled request 69960 in 29 ms\\nINFO handled request 41377 in 3 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "mailer",
+      "page": 1
+     },
+     "said": "{\"page\": 1, \"pages\": 3, \"lines\": \"INFO handled request 17620 in 19 ms\\nINFO handled request 67691 in 10 ms\\nWARN cache nearly full (86%)\\nINFO handled request 18996 in 12 ms\\nINFO handled request 10565 in 14 ms\\nINFO handled request 64862 in 17 ms\\nINFO handled request 23790 in 33 ms\\nINFO handled request 26427 in 13 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "mailer",
+      "page": 2
+     },
+     "said": "{\"page\": 2, \"pages\": 3, \"lines\": \"INFO handled request 28336 in 44 ms\\nINFO handled request 53370 in 57 ms\\nINFO handled request 20761 in 13 ms\\nINFO handled request 66489 in 17 ms\\nINFO handled request 99186 in 51 ms\\nINFO handled request 73385 in 52 ms\\nINFO handled request 50698 in 31 ms\\nINFO handled request 78689 in 45 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "mailer",
+      "page": 3
+     },
+     "said": "{\"page\": 3, \"pages\": 3, \"lines\": \"INFO handled request 40823 in 6 ms\\nINFO handled request 60755 in 13 ms\\nINFO handled request 57093 in 5 ms\\nINFO handled request 55343 in 38 ms\\nINFO handled request 41536 in 8 ms\\nINFO handled request 26518 in 15 ms\\nERROR call to pricing timed out\\nINFO handled request 18456 in 21 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "pricing",
+      "page": 1
+     },
+     "said": "{\"page\": 1, \"pages\": 3, \"lines\": \"INFO handled request 54828 in 19 ms\\nINFO handled request 67521 in 7 ms\\nWARN cache nearly full (81%)\\nINFO handled request 85224 in 54 ms\\nINFO handled request 61734 in 22 ms\\nINFO handled request 24816 in 29 ms\\nINFO handled request 63997 in 4 ms\\nINFO handled request 28157 in 17 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "pricing",
+      "page": 2
+     },
+     "said": "{\"page\": 2, \"pages\": 3, \"lines\": \"INFO handled request 87640 in 20 ms\\nINFO handled request 20386 in 53 ms\\nINFO handled request 52169 in 46 ms\\nINFO handled request 18103 in 7 ms\\nINFO handled request 56352 in 46 ms\\nINFO handled request 22532 in 4 ms\\nINFO handled request 55164 in 46 ms\\nINFO handled request 40956 in 4 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "pricing",
+      "page": 3
+     },
+     "said": "{\"page\": 3, \"pages\": 3, \"lines\": \"INFO handled request 88520 in 35 ms\\nINFO handled request 47431 in 40 ms\\nERROR call to vault timed out\\nINFO handled request 41028 in 10 ms\\nINFO handled request 27958 in 12 ms\\nINFO handled request 88763 in 34 ms\\nINFO handled request 37628 in 19 ms\\nINFO handled request 28185 in 13 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "vault",
+      "page": 1
+     },
+     "said": "{\"page\": 1, \"pages\": 3, \"lines\": \"INFO handled request 18519 in 31 ms\\nINFO handled request 52542 in 45 ms\\nWARN cache nearly full (81%)\\nINFO handled request 41852 in 60 ms\\nINFO handled request 70615 in 35 ms\\nINFO handled request 19123 in 26 ms\\nINFO handled request 57717 in 15 ms\\nINFO handled request 63971 in 59 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "vault",
+      "page": 2
+     },
+     "said": "{\"page\": 2, \"pages\": 3, \"lines\": \"INFO handled request 76916 in 54 ms\\nINFO handled request 64405 in 38 ms\\nINFO handled request 86355 in 9 ms\\nINFO handled request 96628 in 16 ms\\nINFO handled request 93477 in 56 ms\\nINFO handled request 50799 in 60 ms\\nINFO handled request 71114 in 38 ms\\nINFO handled request 33429 in 15 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "read_log",
+     "args": {
+      "service": "vault",
+      "page": 3
+     },
+     "said": "{\"page\": 3, \"pages\": 3, \"lines\": \"INFO handled request 50896 in 8 ms\\nINFO handled request 29757 in 5 ms\\nERROR out of file handles, not accepting connections\\nINFO handled request 93240 in 46 ms\\nINFO handled request 96248 in 31 ms\\nINFO handled request 77653 in 16 ms\\nINFO handled request 66966 in 33 ms\\nINFO handled request 10966 in 44 ms\"}",
+     "bad": false
+    },
+    {
+     "tool": "restart",
+     "args": {
+      "service": "vault"
+     },
+     "said": "\"restarted\"",
+     "bad": false
+    }
+   ],
+   "seconds": 165.518,
+   "error": null
+  },
+  {
+   "job": "receipts",
+   "right": true,
+   "finished": true,
+   "turns": 4,
+   "bad_calls": 0,
+   "completion_tokens": 248,
+   "actions": [
+    {
+     "tool": "list_receipts",
+     "args": {
+      "page": 1
+     },
+     "said": "{\"page\": 1, \"pages\": 3, \"receipts\": [{\"kind\": \"meals\", \"date\": \"2031-03-12\", \"amount\": 45.08}, {\"kind\": \"meals\", \"date\": \"2031-03-15\", \"amount\": 87.22}, {\"kind\": \"travel\", \"date\": \"2031-03-24\", \"amount\": 52.23}, {\"kind\": \"travel\", \"date\": \"2031-03-19\", \"amount\": 14.66}, {\"kind\": \"travel\", \"date\": \"2031-04-27\", \"amount\": 66.74}, {\"kind\": \"office\", \"date\": \"2031-03-25\", \"amount\": 25.59}]}",
+     "bad": false
+    },
+    {
+     "tool": "list_receipts",
+     "args": {
+      "page": 2
+     },
+     "said": "{\"page\": 2, \"pages\": 3, \"receipts\": [{\"kind\": \"travel\", \"date\": \"2031-04-26\", \"amount\": 20.75}, {\"kind\": \"meals\", \"date\": \"2031-03-27\", \"amount\": 47.67}, {\"kind\": \"meals\", \"date\": \"2031-03-18\", \"amount\": 70.15}, {\"kind\": \"travel\", \"date\": \"2031-03-14\", \"amount\": 22.23}, {\"kind\": \"travel\", \"date\": \"2031-04-15\", \"amount\": 7.75}, {\"kind\": \"office\", \"date\": \"2031-03-24\", \"amount\": 40.14}]}",
+     "bad": false
+    },
+    {
+     "tool": "list_receipts",
+     "args": {
+      "page": 3
+     },
+     "said": "{\"page\": 3, \"pages\": 3, \"receipts\": [{\"kind\": \"meals\", \"date\": \"2031-03-24\", \"amount\": 80.46}, {\"kind\": \"travel\", \"date\": \"2031-03-19\", \"amount\": 96.95}, {\"kind\": \"travel\", \"date\": \"2031-03-18\", \"amount\": 56.63}, {\"kind\": \"office\", \"date\": \"2031-03-17\", \"amount\": 51.59}, {\"kind\": \"office\", \"date\": \"2031-03-27\", \"amount\": 91.62}, {\"kind\": \"meals\", \"date\": \"2031-03-28\", \"amount\": 79.27}]}",
+     "bad": false
+    },
+    {
+     "tool": "file_claim",
+     "args": {
+      "receipts": 5,
+      "total": 242.7
+     },
+     "said": "\"filed\"",
+     "bad": false
+    }
+   ],
+   "seconds": 82.974,
+   "error": null
+  }
+ ],
+ "seconds_in_all": 276.806,
+ "seconds": 276.9
+}

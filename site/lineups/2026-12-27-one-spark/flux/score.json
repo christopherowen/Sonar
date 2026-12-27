@@ -1,0 +1,31 @@
+{
+ "schema": "sonar-score/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "score/1",
+ "started_utc": "2026-12-27T21:00:55+00:00",
+ "label": "flux start 1-score",
+ "server": {
+  "url": "http://127.0.0.1:18104",
+  "model": "DeepSeek-V4.1-Flash-1214"
+ },
+ "workload": {
+  "tokens": 4096,
+  "skip": 24
+ },
+ "summary": {
+  "supported": false,
+  "failed": 0,
+  "tokens": 0,
+  "nll": null
+ },
+ "way": null,
+ "why": {
+  "echo": "HTTPError: HTTP Error 501: Not Implemented: {\"error\":{\"message\":\"Teacher-forced prompt_logprobs are not supported by the active model runtime\",\"type\":\"server_error\",\"param\":null,\"code\":null}}",
+  "prompt_logprobs": "HTTPError: HTTP Error 501: Not Implemented: {\"error\":{\"message\":\"Teacher-forced prompt_logprobs are not supported by the active model runtime\",\"type\":\"server_error\",\"param\":null,\"code\":null}}"
+ },
+ "parts": {},
+ "seconds": 7.5
+}

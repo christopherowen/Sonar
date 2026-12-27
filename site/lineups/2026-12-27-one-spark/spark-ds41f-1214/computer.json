@@ -1,0 +1,197 @@
+{
+ "schema": "sonar-computer/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "computer/1",
+ "started_utc": "2026-12-27T19:31:30+00:00",
+ "label": "1214 start 1-computer",
+ "server": {
+  "url": "http://127.0.0.1:18103",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "pointing": 3,
+  "tasks": 1,
+  "together": 4,
+  "max_tokens": 2048,
+  "max_turns": 12,
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "pointing": {
+   "right": 2,
+   "total": 3
+  },
+  "tasks": {
+   "right": 1,
+   "total": 1,
+   "seconds": 58.923
+  },
+  "together": {
+   "right": 0,
+   "total": 4,
+   "pictures_per_s": 0.2825656965244419
+  },
+  "supported": true,
+  "failed": 0,
+  "first_error": null
+ },
+ "pointing": [
+  {
+   "screen": [1920, 1080],
+   "target": "SETTINGS",
+   "bbox": [1299, 809, 1509, 885],
+   "found": [1390, 780],
+   "right": false,
+   "seconds": 8.054,
+   "error": null
+  },
+  {
+   "screen": [2560, 1440],
+   "target": "DEPLOY",
+   "bbox": [1358, 479, 1568, 555],
+   "found": [1460, 512],
+   "right": true,
+   "seconds": 6.523,
+   "error": null
+  },
+  {
+   "screen": [1920, 1080],
+   "target": "REFRESH",
+   "bbox": [316, 225, 526, 301],
+   "found": [425, 250],
+   "right": true,
+   "seconds": 6.372,
+   "error": null
+  }
+ ],
+ "tasks": [
+  {
+   "turns": 8,
+   "actions": [
+    {
+     "tool": "click",
+     "args": {
+      "x": 480,
+      "y": 292
+     },
+     "said": "Clicked CODE INPUT (focused).",
+     "bad": false
+    },
+    {
+     "tool": "type_text",
+     "args": {
+      "text": "TK5675"
+     },
+     "said": "Typed 'TK5675'.",
+     "bad": false
+    },
+    {
+     "tool": "click",
+     "args": {
+      "x": 330,
+      "y": 295
+     },
+     "said": "Clicked VERIFY (1/4).",
+     "bad": false
+    },
+    {
+     "tool": "click",
+     "args": {
+      "x": 810,
+      "y": 300
+     },
+     "said": "Clicked AUDIT (2/4).",
+     "bad": false
+    },
+    {
+     "tool": "click",
+     "args": {
+      "x": 300,
+      "y": 485
+     },
+     "said": "Clicked STAGE (3/4).",
+     "bad": false
+    },
+    {
+     "tool": "click",
+     "args": {
+      "x": 820,
+      "y": 470
+     },
+     "said": "Clicked APPROVE (4/4).",
+     "bad": false
+    },
+    {
+     "tool": "click",
+     "args": {
+      "x": 960,
+      "y": 530
+     },
+     "said": "Clicked SUBMIT. Status updated.",
+     "bad": false
+    },
+    {
+     "tool": "finish",
+     "args": {
+      "code": "OK-1614"
+     },
+     "said": "Recorded.",
+     "bad": false
+    }
+   ],
+   "right": true,
+   "seconds": 58.923,
+   "error": null
+  }
+ ],
+ "together": {
+  "seconds": 14.156,
+  "pictures": [
+   {
+    "screen": [1920, 1080],
+    "target": "EXPORT",
+    "bbox": [322, 620, 532, 696],
+    "found": [213, 610],
+    "right": false,
+    "seconds": 14.034,
+    "error": null
+   },
+   {
+    "screen": [1920, 1080],
+    "target": "BILLING",
+    "bbox": [1433, 640, 1643, 716],
+    "found": [1536, 628],
+    "right": false,
+    "seconds": 14.034,
+    "error": null
+   },
+   {
+    "screen": [1920, 1080],
+    "target": "REBUILD",
+    "bbox": [853, 803, 1063, 879],
+    "found": [950, 775],
+    "right": false,
+    "seconds": 14.034,
+    "error": null
+   },
+   {
+    "screen": [1920, 1080],
+    "target": "APPROVE",
+    "bbox": [301, 721, 511, 797],
+    "found": [408, 704],
+    "right": false,
+    "seconds": 14.152,
+    "error": null
+   }
+  ]
+ },
+ "seconds": 94.1
+}

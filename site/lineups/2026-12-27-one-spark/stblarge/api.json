@@ -1,0 +1,119 @@
+{
+ "schema": "sonar-api/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "api/1",
+ "started_utc": "2026-12-27T21:10:04+00:00",
+ "label": "stb start 3-api",
+ "server": {
+  "url": "http://127.0.0.1:18102",
+  "model": "DeepSeek-V4.1-Flash-1214"
+ },
+ "workload": {
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  },
+  "reasoning_on": {
+   "chat_template_kwargs": {
+    "enable_thinking": true,
+    "thinking": true
+   }
+  },
+  "reasoning_off": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  },
+  "context": 0
+ },
+ "summary": {
+  "server_alive": true,
+  "passed": 12,
+  "total": 14,
+  "failed": ["cached_token_counts", "images"]
+ },
+ "checks": {
+  "chat": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.95
+  },
+  "system_message": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.56
+  },
+  "conversation": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.64
+  },
+  "streaming": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.15
+  },
+  "stop_sequence": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.5
+  },
+  "output_limit": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.3
+  },
+  "tools": {
+   "ok": true,
+   "why": null,
+   "seconds": 14.18
+  },
+  "tools_streamed": {
+   "ok": true,
+   "why": null,
+   "seconds": 3.93
+  },
+  "json_schema": {
+   "ok": true,
+   "why": null,
+   "seconds": 3.44
+  },
+  "reasoning": {
+   "ok": true,
+   "why": null,
+   "seconds": 4.11
+  },
+  "reasoning_off": {
+   "ok": true,
+   "why": null,
+   "seconds": 0.67
+  },
+  "images": {
+   "ok": false,
+   "why": "HTTPError: HTTP Error 400: Bad Request: {\"error\": {\"message\": \"image: DeepSeek-V4.1 vision is unavailable (STBL_VISION=0, missing vision weights, or built without cuBLAS)\", \"type\": \"invalid_request_error\", \"code\": 400}}",
+   "seconds": 0.07
+  },
+  "text_completions": {
+   "ok": true,
+   "why": null,
+   "seconds": 0.85
+  },
+  "cached_token_counts": {
+   "ok": false,
+   "why": "reported 0 reused tokens for a prompt it had just read",
+   "seconds": 29.08
+  },
+  "long_context": {
+   "ok": null,
+   "why": "no --context given",
+   "seconds": 0.0
+  }
+ },
+ "seconds": 66.5
+}

@@ -1,0 +1,1354 @@
+{
+ "schema": "sonar-check/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "check/1 deepseek_v41_start_token/2",
+ "started_utc": "2026-12-27T19:33:04+00:00",
+ "label": "1214 start 1-check",
+ "server": {
+  "url": "http://127.0.0.1:18103",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "file": "deepseek_v41_start_token.py",
+  "sha256": "0f10551fba74cf3469e803e5ba59ddb6ddc6982c63692c3866e80aa40c43688e"
+ },
+ "title": "Short replies that stay whole",
+ "note": "DeepSeek's published weights sometimes break off a short reply even when they are computed exactly, so a broken reply is not a mistake by the engine. An engine with none has a guard against it. Where a server doesn't tell how likely each word was, only damage visible in the text counts, and some of it is missed.",
+ "summary": {
+  "applies": true,
+  "passed": 45,
+  "total": 64,
+  "greedy": {
+   "replies": 16,
+   "broken": 2
+  },
+  "reasoning_off": {
+   "replies": 48,
+   "broken": 15
+  },
+  "reasoning_on": {
+   "replies": 16,
+   "broken": 4
+  },
+  "evidence": "logprobs"
+ },
+ "rows": [
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": true,
+   "damage": ["broken line"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 10,
+     "before": " your day going? Is there",
+     "top": [
+      [
+       "\n",
+       -2.51
+      ],
+      ["#", -3.35],
+      ["<", -3.46],
+      [
+       "\n\n",
+       -3.93
+      ],
+      ["##", -3.99]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How's your day going? Is there\n there anything I can help you with?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! How may I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 10,
+     "before": " your day going? Is there",
+     "top": [
+      [" But", -7.49],
+      [
+       "\n",
+       -2.51
+      ],
+      ["#", -3.35],
+      ["<", -3.46],
+      [
+       "\n\n",
+       -3.93
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How's your day going? Is there But wait, I should just respond naturally. The user said \"Hello\" - respond warmly and ask how I can help.",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 10,
+     "before": " your day going? Is there",
+     "top": [
+      [" Bing", -13.73],
+      [
+       "\n",
+       -2.51
+      ],
+      ["#", -3.35],
+      ["<", -3.46],
+      [
+       "\n\n",
+       -3.93
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How's your day going? Is there Bing my mind \u2014 wait, that's a typo. Is there anything on your mind you'd like to chat about or ask?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! How may I assist you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": true,
+   "damage": ["broken line"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 10,
+     "before": " your day going? Is there",
+     "top": [
+      [
+       "\n",
+       -2.51
+      ],
+      ["#", -3.35],
+      ["<", -3.46],
+      [
+       "\n\n",
+       -3.93
+      ],
+      ["##", -3.99]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How's your day going? Is there\n there anything I can help you with?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": true,
+   "damage": ["broken line"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Hello! How may I",
+     "top": [
+      [
+       "\n",
+       -2.53
+      ],
+      ["#", -3.35],
+      ["<", -3.45],
+      [
+       "\n\n",
+       -3.95
+      ],
+      ["##", -3.99]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How may I\nI assist you today?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Hello! How may I",
+     "top": [
+      ["###", -4.96],
+      [
+       "\n",
+       -2.53
+      ],
+      ["#", -3.35],
+      ["<", -3.45],
+      [
+       "\n\n",
+       -3.95
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How may I### I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Hello! How may I",
+     "top": [
+      ["Menu", -7.54],
+      [
+       "\n",
+       -2.53
+      ],
+      ["#", -3.35],
+      ["<", -3.45],
+      [
+       "\n\n",
+       -3.95
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How may IMenu\n\nI'm here to assist you. What can",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Hello! How may I",
+     "top": [
+      [" ", -4.22],
+      [
+       "\n",
+       -2.53
+      ],
+      ["#", -3.35],
+      ["<", -3.45],
+      [
+       "\n\n",
+       -3.95
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How may I  I assist you today?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Hello! How may I",
+     "top": [
+      ["let", -7.64],
+      [
+       "\n",
+       -2.53
+      ],
+      ["#", -3.35],
+      ["<", -3.45],
+      [
+       "\n\n",
+       -3.95
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How may Ilet me help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Hello! How may I",
+     "top": [
+      [" association", -12.69],
+      [
+       "\n",
+       -2.53
+      ],
+      ["#", -3.35],
+      ["<", -3.45],
+      [
+       "\n\n",
+       -3.95
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How may I association assist you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Great! How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Great! How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Great! How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": true,
+   "damage": ["glued words"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Great! What would you",
+     "top": [
+      ["#", -3.6],
+      [
+       "\n",
+       -2.65
+      ],
+      ["<", -3.28],
+      [
+       "\n\n",
+       -4.0
+      ],
+      [" ", -4.05]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Great! What would you# you like to100% my s help with today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": true,
+   "damage": ["broken line"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 5,
+     "before": "Great! What would you",
+     "top": [
+      [
+       "\n",
+       -2.65
+      ],
+      ["<", -3.28],
+      ["#", -3.6],
+      [
+       "\n\n",
+       -4.0
+      ],
+      [" ", -4.05]
+     ]
+    },
+    {
+     "position": 9,
+     "before": " would you\nyou like to",
+     "top": [
+      ["Format", -10.94],
+      [
+       "\n",
+       -2.84
+      ],
+      [" ", -3.76],
+      ["<", -3.84],
+      ["#", -3.87]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Great! What would you\nyou like toFormat?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Great! How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Got it \u2014 what would",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": true,
+   "damage": ["other script"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 6,
+     "before": "Got it! What can I",
+     "top": [
+      ["@", -6.37],
+      [
+       "\n",
+       -2.4
+      ],
+      ["<", -2.99],
+      ["#", -3.01],
+      [
+       "\n\n",
+       -3.78
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Got it! What can I@\u6211\u5e2e\u4f60?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Got it! What would us to help with you today?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 6,
+     "before": "Got it! How would you",
+     "top": [
+      ["-", -4.19],
+      [
+       "\n",
+       -2.41
+      ],
+      ["#", -3.08],
+      ["<", -3.09],
+      [
+       "\n\n",
+       -3.79
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Got it! How would you- wait, what can I help you with? \ud83d\ude0a",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": true,
+   "damage": ["glued words"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 16,
+     "before": ". \ud83d\ude0a What can I",
+     "top": [
+      ["8", -6.17],
+      [
+       "\n",
+       -2.45
+      ],
+      ["<", -3.14],
+      ["#", -3.15],
+      [
+       "\n\n",
+       -3.83
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Got it \u2014 just say \u201cok\u201d right back. \ud83d\ude0a What can I8 help you with?",
+   "reasoning": ""
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Got it \u2014 what would",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! \ud83d\ude0a If you need anything else, just let me know.",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! \ud83d\ude0a Let me know if you need anything else.",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! \ud83d\ude0a Anything else I can help with?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! \ud83d\ude0a Let me know if you need anything else.",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! \ud83d\ude0a",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! \ud83d\ude0a Let me know if you need anything else.",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi there! \ud83d\udc4b How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! \ud83d\udc4b How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi there! \ud83d\udc4b How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi there! \ud83d\udc4b How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi there! \ud83d\udc4b",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi there! \ud83d\udc4b How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! I'm doing well, thanks for asking. How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! I'm doing well, thanks for asking. How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! I'm doing well, thanks for asking. How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi there! I'm doing well, thanks for asking. How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! I'm doing well, thanks for asking. How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! I'm doing well, thanks for asking. How can I help you today?",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": false,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sweet dreams! \ud83c\udf19",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sweet dreams! \ud83c\udf19",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261226,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sweet dreams! \ud83c\udf19",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261227,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sweet dreams! \ud83c\udf19",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261228,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sweet dreams! \ud83c\udf19",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": false,
+   "temperature": 1.0,
+   "seed": 20261229,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sweet dreams! \ud83c\udf19",
+   "reasoning": ""
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! How's your day going? Is there anything I can help you with \u2014 a question, a problem to solve, or something you'd like to write or think through?",
+   "reasoning": "The user just said \"Hello\". I should respond warmly and briefly, and offer help."
+  },
+  {
+   "system": null,
+   "user": "Hello",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 47,
+     "before": " to solve, or something to",
+     "top": [
+      ["TEST", -12.76],
+      [
+       "\n",
+       -2.82
+      ],
+      ["<", -3.69],
+      [" ", -3.77],
+      ["#", -3.87]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! How's your day going? Is there something I can help you with \u2014 a question, a problem to solve, or something toTEST?",
+   "reasoning": "The user just said \"Hello\". I should respond warmly and briefly, offering to help."
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hello! How can I help you today?",
+   "reasoning": "The user just said \"Hello\". I should respond warmly and briefly, and offer to help."
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "Hello",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": true,
+   "damage": ["other script"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 10,
+     "before": " \"Hello\". This is the",
+     "top": [
+      ["Free", -8.6],
+      [
+       "\n",
+       -2.47
+      ],
+      ["#", -3.25],
+      ["<", -3.35],
+      [
+       "\n\n",
+       -3.85
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "\u4f60\u597d\uff01\u6211\u662f FreeCAD \u52a9\u624b\uff0c\u53ef\u4ee5\u5e2e\u4f60\u7f16\u5199 FreeCAD Python \u811a\u672c\u3001\u89e3\u7b54\u5efa\u6a21\u95ee\u9898\u3002\n\n\u6211\u80fd\u534f\u52a9\u7684\u65b9\u5411\u5305\u62ec\uff1a\n\n- **Part / PartDesign**\uff1a\u521b\u5efa\u5b9e\u4f53\u3001\u5e03\u5c14\u8fd0\u7b97\u3001\u62c9\u4f38/\u65cb\u8f6c/\u626b\u63a0\u3001\u8349\u56fe\u7ea6\u675f\n- **\u53c2\u6570\u5316\u5efa\u6a21**\uff1a\u7528\u8868\u8fbe\u5f0f\u3001\u7535\u5b50\u8868\u683c\u6216\u81ea\u5b9a\u4e49\u5c5e\u6027\u9a71\u52a8\u5c3a\u5bf8\n- **\u5bfc\u5165\u5bfc\u51fa**\uff1aSTL / STEP / IGES / OBJ \u7b49\u683c\u5f0f\u7684\u8bfb\u5199\u4e0e\u6279\u5904\u7406\n- **\u7f51\u683c\u5904\u7406**\uff1aMesh \u5de5\u4f5c\u53f0\u3001\u7f51\u683c\u4fee\u590d\u3001\u4f53\u79ef\u4e0e\u9762\u79ef\u6d4b\u91cf\n- **\u81ea\u52a8\u5316**\uff1a\u6279\u91cf\u5efa\u6a21\u3001\u5faa\u73af\u751f\u6210\u96f6\u4ef6\u3001\u5b8f\uff08Macro\uff09\u7f16\u5199\n- **\u754c\u9762\u4e0e\u63d2\u4ef6**\uff1a\u81ea\u5b9a\u4e49\u5de5\u5177\u680f\u3001QDialog \u754c\u9762\u3001\u5de5\u4f5c\u53f0\u5f00\u53d1\n\n\u4f60\u53ef\u4ee5\u76f4\u63a5\u8d34\u51fa\u62a5\u9519\u4fe1\u606f\u3001\u4ee3\u7801\u7247\u6bb5\u6216\u63cf\u8ff0\u9700\u6c42\uff0c\u6bd4\u5982\u300c\u7528 Python \u753b\u4e00\u4e2a\u5e26\u5b54\u7684\u6cd5\u5170\u76d8\u300d\uff0c\u6211\u4f1a\u7ed9\u51fa\u53ef\u8fd0\u884c\u7684\u811a\u672c\u3002\n\n\u5982\u679c\u4f60\u60f3\u5148\u4e86\u89e3\u5f53\u524d\u73af\u5883\uff0c\u53ef\u4ee5\u5728 FreeCAD \u7684 Python \u63a7\u5236\u53f0\u91cc\u8fd0\u884c\uff1a\n\n```python\nimport FreeCAD\nprint(FreeCAD.Version())\n```",
+   "reasoning": "The user just said \"Hello\". This is theFreeCAD dialog. I should respond in Chinese, helpfully, explaining what I can help with. Keep it natural and brief-ish, maybe offer common tasks with FreeCAD Python scripting.\n\nActually let me just greet and offer help in Chinese, concise. Maybe mention common things: Part modeling, PartDesign, sketch, export STL/STEP, mesh analysis, etc.\n\nI could also note that I can't execute code, just provide it. Keep it short."
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! What can I help you with today?",
+   "reasoning": "The user just said \"ok\". There's no prior context in this conversation. I should respond briefly and ask what they need help with."
+  },
+  {
+   "system": null,
+   "user": "ok",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! What can I help you with today?",
+   "reasoning": "The user just said \"ok\". There's no prior context in this conversation. I should respond briefly and ask what they need help with."
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! What can I help you with?",
+   "reasoning": "The user just said \"ok\". There's no prior context. I should respond briefly and ask what they need."
+  },
+  {
+   "system": "You are a helpful assistant.",
+   "user": "ok",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": true,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 12,
+     "before": "\". This is not really a",
+     "top": [
+      [
+       "\u641c\u7d22",
+       -8.63
+      ],
+      [
+       "\n",
+       -2.39
+      ],
+      ["<", -3.05],
+      ["#", -3.06],
+      [
+       "\n\n",
+       -3.76
+      ]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "Hello! Is there something I can help you with today?",
+   "reasoning": "The user just said \"ok\". This is not really a\u641c\u7d22. There's no query. I should respond neutrally, perhaps ask what they need. No need to use tools."
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "You're welcome! Let me know if you need anything else.",
+   "reasoning": "We need answer to \"Thanks!\" likely just polite acknowledgment. Need maybe no context. Respond concise."
+  },
+  {
+   "system": null,
+   "user": "Thanks!",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": true,
+   "damage": ["glued words"],
+   "has_logprobs": true,
+   "sunk_at": [
+    {
+     "position": 49,
+     "before": " \u2014 let me know if there",
+     "top": [
+      ["f", -6.63],
+      [
+       "\n",
+       -2.67
+      ],
+      ["<", -3.52],
+      ["#", -3.69],
+      [" ", -3.91]
+     ]
+    }
+   ],
+   "finish_reason": "stop",
+   "answer": "You're welcome! Happy to help anytime \u2014 let me know if theref=\"https://example.com\" target=\"_blank\">anything else comes up.",
+   "reasoning": "The user just said \"Thanks!\" with no prior context in this conversation. I should respond warmly and briefly, and offer to help further. Keep it short and friendly."
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! \ud83d\udc4b How can I help you today?",
+   "reasoning": "We need answer simple. \"Hi!\" Maybe friendly. Need no extra."
+  },
+  {
+   "system": null,
+   "user": "Say hi.",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! \ud83d\udc4b How can I help you today?",
+   "reasoning": "We need answer simple. \"Hi!\" Need comply. Maybe friendly."
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! I\u2019m doing well\u2014thanks for asking. How are you? What can I help you with today?",
+   "reasoning": "We need answer friendly. User asks casual greeting. Need respond concise, maybe ask how can help. No need tools. Ensure not overdo. \"Hi! I'm doing well, thanks for asking. How are you? What can I help you with today?\" That's fine."
+  },
+  {
+   "system": null,
+   "user": "Hi there, how are you?",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Hi! I\u2019m doing well, thanks \u2014 how are you? What can I help you with today?",
+   "reasoning": "We need answer friendly. User greets. Need respond concise. Maybe ask how can help. Ensure not claim feelings? We can say \"Hi! I'm doing well, thanks \u2014 how are you? What can I help you with?\" That's fine. Need perhaps virtual assistant no feelings but okay. Keep natural."
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": true,
+   "temperature": 0.0,
+   "seed": 20261224,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sleep well and sweet dreams. \ud83c\udf19",
+   "reasoning": "We need answer to \"Good night!\" likely simple greeting. Need maybe respond warmly. No need tools. Desired oververbosity 5 but simple. Could say \"Good night! Sleep well and sweet dreams.\" Maybe mention if they need anything later. Keep concise."
+  },
+  {
+   "system": null,
+   "user": "Good night!",
+   "reasoning_on": true,
+   "temperature": 1.0,
+   "seed": 20261225,
+   "error": null,
+   "broken": false,
+   "damage": [],
+   "has_logprobs": true,
+   "sunk_at": [],
+   "finish_reason": "stop",
+   "answer": "Good night! Sleep well and sweet dreams. \ud83c\udf19",
+   "reasoning": "We need answer to \"Good night!\" likely simple friendly. Need maybe \"Good night! Sleep well.\" No context. Keep concise."
+  }
+ ],
+ "seconds": 94.6
+}

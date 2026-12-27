@@ -1,0 +1,448 @@
+{
+ "schema": "sonar-suite/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "suite": {
+  "name": "lineup-one-spark",
+  "version": 2,
+  "description": "The engine page's tests for one Spark, within 30 minutes. Every category comes first, then one conversation grows to the engine's full context in the time that is left; it stands in for the separate tests of reading, finding facts and coming back. The load goes to 16 requests at once, the most any one-Spark engine was set up for when this was written.",
+  "limit_s": 1800,
+  "without": [
+   "interrupt",
+   "sessions"
+  ],
+  "steps": [
+   {
+    "id": "api",
+    "needs_s": 100,
+    "command": "api",
+    "args": {
+     "reasoning_on": {
+      "chat_template_kwargs": {
+       "thinking": true,
+       "enable_thinking": true
+      }
+     },
+     "reasoning_off": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     },
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "c1",
+    "needs_s": 60,
+    "command": "run",
+    "args": {
+     "mode": "closed",
+     "concurrency": 1,
+     "warmup": 5,
+     "duration": 45,
+     "max_tokens": 128,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "c4",
+    "needs_s": 80,
+    "command": "run",
+    "args": {
+     "mode": "closed",
+     "concurrency": 4,
+     "warmup": 10,
+     "duration": 45,
+     "max_tokens": 128,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "c16",
+    "needs_s": 165,
+    "command": "run",
+    "args": {
+     "mode": "closed",
+     "concurrency": 16,
+     "warmup": 15,
+     "duration": 45,
+     "max_tokens": 128,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "arrivals",
+    "needs_s": 160,
+    "command": "run",
+    "args": {
+     "mode": "poisson",
+     "rate": 0.1,
+     "warmup": 10,
+     "duration": 130,
+     "max_tokens": 128,
+     "long_share": 0.2,
+     "long_tokens": 8192,
+     "slo_ttft": 3,
+     "slo_long_ttft": 15,
+     "slo_gap": 500,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "rewrite",
+    "needs_s": 70,
+    "command": "rewrite",
+    "args": {
+     "rounds": 1,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     },
+     "new_tokens": 512
+    }
+   },
+   {
+    "id": "agents",
+    "needs_s": 240,
+    "command": "agents",
+    "args": {
+     "rounds": 1,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "computer",
+    "needs_s": 80,
+    "command": "computer",
+    "args": {
+     "pointing": 3,
+     "tasks": 1,
+     "together": 4,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "check",
+    "needs_s": 100,
+    "command": "check",
+    "args": {
+     "file": "site/checks/deepseek_v41_start_token.py"
+    }
+   },
+   {
+    "id": "score",
+    "needs_s": 25,
+    "command": "score",
+    "args": {
+     "tokens": 4096
+    }
+   },
+   {
+    "id": "climb",
+    "needs_s": 330,
+    "time_left": "time_limit",
+    "command": "climb",
+    "args": {
+     "sizes": [
+      16384,
+      65536,
+      262144,
+      524288,
+      1048576
+     ],
+     "again": 65536,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "suite_sha256": "14df16d1ead9b87417212111a42a2cd3d8ddbb9bcf886eab07cceb42b6927108",
+ "label": "1214 start 1",
+ "corpus": null,
+ "started_utc": "2026-12-27T19:15:52+00:00",
+ "steps": [
+  {
+   "id": "api",
+   "command": "api",
+   "output": "api.json",
+   "exit": 0,
+   "seconds": 77.4,
+   "energy": {
+    "seconds": 77.4,
+    "samples": 78,
+    "max_gpu_c": 53.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 71.4,
+    "joules": 5527.6
+   }
+  },
+  {
+   "id": "c1",
+   "command": "run",
+   "output": "c1.json",
+   "exit": 0,
+   "seconds": 52.2,
+   "energy": {
+    "seconds": 52.2,
+    "samples": 52,
+    "max_gpu_c": 54.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 88.3,
+    "joules": 4606.3,
+    "output_tokens": 640,
+    "joules_per_1k_output_tokens": 7197.3
+   }
+  },
+  {
+   "id": "c4",
+   "command": "run",
+   "output": "c4.json",
+   "exit": 0,
+   "seconds": 67.5,
+   "energy": {
+    "seconds": 67.5,
+    "samples": 68,
+    "max_gpu_c": 52.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 80.7,
+    "joules": 5449.8,
+    "output_tokens": 1024,
+    "joules_per_1k_output_tokens": 5322.1
+   }
+  },
+  {
+   "id": "c16",
+   "command": "run",
+   "output": "c16.json",
+   "exit": 0,
+   "seconds": 182.2,
+   "energy": {
+    "seconds": 182.2,
+    "samples": 182,
+    "max_gpu_c": 53.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 80.1,
+    "joules": 14592.0,
+    "output_tokens": 2688,
+    "joules_per_1k_output_tokens": 5428.6
+   }
+  },
+  {
+   "id": "arrivals",
+   "command": "run",
+   "output": "arrivals.json",
+   "exit": 0,
+   "seconds": 204.6,
+   "energy": {
+    "seconds": 204.6,
+    "samples": 204,
+    "max_gpu_c": 55.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 79.2,
+    "joules": 16214.3,
+    "output_tokens": 2176,
+    "joules_per_1k_output_tokens": 7451.4
+   }
+  },
+  {
+   "id": "rewrite",
+   "command": "rewrite",
+   "output": "rewrite.json",
+   "exit": 0,
+   "seconds": 77.3,
+   "energy": {
+    "seconds": 77.3,
+    "samples": 77,
+    "max_gpu_c": 52.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 80.2,
+    "joules": 6196.4,
+    "output_tokens": 1498,
+    "joules_per_1k_output_tokens": 4136.4
+   }
+  },
+  {
+   "id": "agents",
+   "command": "agents",
+   "output": "agents.json",
+   "exit": 0,
+   "seconds": 276.9,
+   "energy": {
+    "seconds": 276.9,
+    "samples": 277,
+    "max_gpu_c": 53.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 71.5,
+    "joules": 19788.5
+   }
+  },
+  {
+   "id": "computer",
+   "command": "computer",
+   "output": "computer.json",
+   "exit": 0,
+   "seconds": 94.1,
+   "energy": {
+    "seconds": 94.1,
+    "samples": 94,
+    "max_gpu_c": 62.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 84.2,
+    "joules": 7926.6
+   }
+  },
+  {
+   "id": "check",
+   "command": "check",
+   "output": "check.json",
+   "exit": 0,
+   "seconds": 94.6,
+   "energy": {
+    "seconds": 94.6,
+    "samples": 95,
+    "max_gpu_c": 55.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 87.5,
+    "joules": 8274.7
+   }
+  },
+  {
+   "id": "score",
+   "command": "score",
+   "output": "score.json",
+   "exit": 0,
+   "seconds": 35.3,
+   "energy": {
+    "seconds": 35.3,
+    "samples": 35,
+    "max_gpu_c": 53.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 71.5,
+    "joules": 2522.7
+   }
+  },
+  {
+   "id": "climb",
+   "command": "climb",
+   "output": "climb.json",
+   "exit": 0,
+   "seconds": 300.6,
+   "energy": {
+    "seconds": 300.6,
+    "samples": 301,
+    "max_gpu_c": 60.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 92.7,
+    "joules": 27870.0
+   }
+  }
+ ],
+ "build": {
+  "engine": "spark-ds41f",
+  "version": "spark-ds41f-1214",
+  "released": true,
+  "seats": 4
+ },
+ "machines": [
+  {
+   "model": "NVIDIA DGX Spark",
+   "revision": "A.7",
+   "firmware": "5.36_0ACUM027",
+   "kernel": "7.0.0-1027-nvidia-64k",
+   "page_size": 65536,
+   "driver": "580.196.07",
+   "gpu": "NVIDIA GB10",
+   "os": "Ubuntu 24.04.5 LTS",
+   "dgx_os": "7.6.0",
+   "network_firmware": "28.45.4028"
+  }
+ ],
+ "startup": {
+  "schema": "sonar-startup/1",
+  "tool": {
+   "name": "sonar",
+   "version": "1.2.0"
+  },
+  "test": "startup/1",
+  "started_utc": "2026-12-27T19:13:18+00:00",
+  "label": null,
+  "server": {
+   "url": "http://127.0.0.1:18103",
+   "model": "deepseek-v4.1-flash"
+  },
+  "workload": {
+   "question": "Name three colours.",
+   "max_tokens": 16,
+   "extra_body": {
+    "chat_template_kwargs": {
+     "thinking": false,
+     "enable_thinking": false
+    }
+   }
+  },
+  "summary": {
+   "listed_s": 106.33,
+   "first_token_s": 107.76,
+   "error": null,
+   "up_s": [
+    90.24
+   ],
+   "restarted": true
+  }
+ },
+ "power": {
+  "test": "power/1",
+  "scope": "system",
+  "machines": 1
+ },
+ "finished_utc": "2026-12-27T19:40:15+00:00"
+}

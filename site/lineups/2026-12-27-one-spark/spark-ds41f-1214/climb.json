@@ -1,0 +1,388 @@
+{
+ "schema": "sonar-climb/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "climb/1",
+ "started_utc": "2026-12-27T19:35:14+00:00",
+ "label": "1214 start 1-climb",
+ "server": {
+  "url": "http://127.0.0.1:18103",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "sizes": [16384, 65536, 262144, 524288, 1048576],
+  "again": 65536,
+  "max_tokens": 256,
+  "seed": 1,
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "longest": 248348,
+  "asked": 5,
+  "read_tps": {
+   "16384": 643.8,
+   "65536": 785.6,
+   "262144": 973.9
+  },
+  "right": {
+   "16384": 5,
+   "65536": 4,
+   "262144": 5
+  },
+  "refused": [524288],
+  "too_long": {},
+  "coming_back_s": {
+   "65536": 3.326788938997197,
+   "262144": 0.8865377070032991
+  },
+  "repeated": "same",
+  "failed": 0,
+  "first_error": null
+ },
+ "time_limit_s": 638.0,
+ "steps": [
+  {
+   "size": 16384,
+   "prompt_tokens": 14733,
+   "ttft_s": 22.8827735419909,
+   "answers": [
+    {
+     "crate": "MARTEN-907",
+     "bay": 661,
+     "name": "Leila Fontaine",
+     "crate_at": 0.06828287646728112,
+     "bay_at": 0.43506482443736477,
+     "said": "MARTEN-907: 661, Leila Fontaine",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "OTTER-682",
+     "bay": 502,
+     "name": "Leila Lindqvist",
+     "crate_at": 0.2603880947918974,
+     "bay_at": 0.879499804078573,
+     "said": "OTTER-682: 502, Leila Lindqvist",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "HERON-607",
+     "bay": 916,
+     "name": "Amara Sorensen",
+     "crate_at": 0.510077176005588,
+     "bay_at": 0.02575940848765695,
+     "said": "HERON-607: 916, Amara Sorensen",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "PUFFIN-921",
+     "bay": 973,
+     "name": "Ingrid Vasquez",
+     "crate_at": 0.714585072490928,
+     "bay_at": 0.044312315791267015,
+     "said": "PUFFIN-921: 973, Ingrid Vasquez",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "OSPREY-220",
+     "bay": 861,
+     "name": "Yuki Vasquez",
+     "crate_at": 0.926708349660119,
+     "bay_at": 0.7523042063478542,
+     "said": "OSPREY-220: 861, Yuki Vasquez",
+     "bay_right": true,
+     "right": true
+    }
+   ],
+   "refused": null,
+   "too_long_s": null,
+   "error": null,
+   "new_tokens": 14733,
+   "cached_tokens": 0,
+   "read_tps": 643.8467772695602,
+   "completion_tokens": 69,
+   "write_tps": 19.52333428491988,
+   "output_sha256": "35c25a70d5409fd52097a449f4c58c1be529e1ca7a77216492ff1a7740e6cc54"
+  },
+  {
+   "size": 65536,
+   "prompt_tokens": 58940,
+   "ttft_s": 56.26908780900703,
+   "answers": [
+    {
+     "crate": "GECKO-488",
+     "bay": 475,
+     "name": "Leila Whitlock",
+     "crate_at": 0.03322500386890944,
+     "bay_at": 0.11524191596331877,
+     "said": "GECKO-488: 475, Bram Fontaine",
+     "bay_right": true,
+     "right": false
+    },
+    {
+     "crate": "OSPREY-705",
+     "bay": 850,
+     "name": "Amara Haddad",
+     "crate_at": 0.23064652452888587,
+     "bay_at": 0.7251963223535668,
+     "said": "OSPREY-705: 850, Amara Haddad",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "GECKO-543",
+     "bay": 549,
+     "name": "Noor Haddad",
+     "crate_at": 0.49276414731219914,
+     "bay_at": 0.7034351947747898,
+     "said": "GECKO-543: 549, Noor Haddad",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "OTTER-599",
+     "bay": 790,
+     "name": "Leila Kowalski",
+     "crate_at": 0.7778650762472769,
+     "bay_at": 0.07396958045149181,
+     "said": "OTTER-599: 790, Leila Kowalski",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "LYNX-129",
+     "bay": 855,
+     "name": "Odile Sorensen",
+     "crate_at": 0.9526881976437349,
+     "bay_at": 0.16264895301358284,
+     "said": "LYNX-129: 855, Odile Sorensen",
+     "bay_right": true,
+     "right": true
+    }
+   ],
+   "refused": null,
+   "too_long_s": null,
+   "error": null,
+   "new_tokens": 44207,
+   "cached_tokens": 14592,
+   "read_tps": 785.635625550762,
+   "completion_tokens": 68,
+   "write_tps": 25.939285904309326,
+   "output_sha256": "afbf733d1a80e3c9d7ad24da5c5d0c36fb286bff7114ee182a649a8f21b45de4"
+  },
+  {
+   "size": 262144,
+   "prompt_tokens": 248348,
+   "ttft_s": 194.4878825229971,
+   "answers": [
+    {
+     "crate": "HERON-607",
+     "bay": 916,
+     "name": "Amara Sorensen",
+     "crate_at": 0.029641392610838414,
+     "bay_at": 0.0014969200276415391,
+     "said": "HERON-607: 916, Amara Sorensen",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "LYNX-129",
+     "bay": 855,
+     "name": "Odile Sorensen",
+     "crate_at": 0.23769149587059957,
+     "bay_at": 0.04058019511441736,
+     "said": "LYNX-129: 855, Odile Sorensen",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "OSPREY-109",
+     "bay": 707,
+     "name": "Leila Vasquez",
+     "crate_at": 0.5559315456095296,
+     "bay_at": 0.006661888138888834,
+     "said": "OSPREY-109: 707, Leila Vasquez",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "BADGER-843",
+     "bay": 272,
+     "name": "Amara Kowalski",
+     "crate_at": 0.7275724352869196,
+     "bay_at": 0.017579900086528315,
+     "said": "BADGER-843: 272, Amara Kowalski",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "PUFFIN-122",
+     "bay": 415,
+     "name": "Rafael Takeda",
+     "crate_at": 0.8197805309313971,
+     "bay_at": 0.10264396469961606,
+     "said": "PUFFIN-122: 415, Rafael Takeda",
+     "bay_right": true,
+     "right": true
+    }
+   ],
+   "refused": null,
+   "too_long_s": null,
+   "error": null,
+   "new_tokens": 189408,
+   "cached_tokens": 58624,
+   "read_tps": 973.880724818954,
+   "completion_tokens": 71,
+   "write_tps": 28.693101598458068,
+   "output_sha256": "77d19a245ff97cba702370379c84dbd51593172cee860197cc0150065cb8fa16"
+  },
+  {
+   "size": 524288,
+   "prompt_tokens": null,
+   "ttft_s": null,
+   "answers": [],
+   "refused": "HTTPError: HTTP Error 400: Bad Request: {\"error\":{\"message\":\"This model's maximum context length is 262144 tokens. However, your prompt contains 441319 input tokens, which exceeds this limit even without any output tokens. Please reduce the length of the input prompt. (parameter=input_tokens, value=441319)\",\"type\":\"BadRequestError\",\"param",
+   "too_long_s": null,
+   "error": null
+  }
+ ],
+ "returns": [
+  {
+   "size": 65536,
+   "prompt_tokens": 58940,
+   "cached_tokens": 58880,
+   "error": null,
+   "first_time_s": 79.15186135099793,
+   "ttft_s": 3.326788938997197,
+   "answers": [
+    {
+     "crate": "MARTEN-361",
+     "bay": 348,
+     "name": "Piotr Lindqvist",
+     "crate_at": 0.02128098599653187,
+     "bay_at": 0.02951878702744743,
+     "said": "MARTEN-361: 348, Piotr Lindqvist",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "PUFFIN-955",
+     "bay": 483,
+     "name": "Ingrid Whitlock",
+     "crate_at": 0.27526794677967853,
+     "bay_at": 0.4333059533588086,
+     "said": "PUFFIN-955: 483, Odile Takeda",
+     "bay_right": true,
+     "right": false
+    },
+    {
+     "crate": "PUFFIN-556",
+     "bay": 633,
+     "name": "Odile Takeda",
+     "crate_at": 0.5388656754322266,
+     "bay_at": 0.39221218289822984,
+     "said": "PUFFIN-556: 633, Odile Takeda",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "BADGER-499",
+     "bay": 188,
+     "name": "Ingrid Lindqvist",
+     "crate_at": 0.8026697459217726,
+     "bay_at": 0.002027705359729216,
+     "said": "BADGER-499: 188, Ingrid Lindqvist",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "OTTER-102",
+     "bay": 897,
+     "name": "Bram Vasquez",
+     "crate_at": 0.8959918098163161,
+     "bay_at": 0.3129094595827927,
+     "said": "OTTER-102: 897, Bram Vasquez",
+     "bay_right": true,
+     "right": true
+    }
+   ]
+  },
+  {
+   "size": 262144,
+   "prompt_tokens": 248348,
+   "cached_tokens": 248320,
+   "error": null,
+   "first_time_s": 273.63974387399503,
+   "ttft_s": 0.8865377070032991,
+   "answers": [
+    {
+     "crate": "BADGER-882",
+     "bay": 135,
+     "name": "Piotr Takeda",
+     "crate_at": 0.030695770804911322,
+     "bay_at": 0.020601460883064013,
+     "said": "BADGER-882: 135, Leila Takeda",
+     "bay_right": true,
+     "right": false
+    },
+    {
+     "crate": "GECKO-640",
+     "bay": 614,
+     "name": "Tomas Kowalski",
+     "crate_at": 0.262818367763154,
+     "bay_at": 0.03856351118828918,
+     "said": "GECKO-640: 614, Tomas Kowalski",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "MARTEN-654",
+     "bay": 729,
+     "name": "Rafael Whitlock",
+     "crate_at": 0.40972047592552624,
+     "bay_at": 0.9735158018125405,
+     "said": "MARTEN-654: 729, Rafael Whitlock",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "HERON-204",
+     "bay": 130,
+     "name": "Odile Okafor",
+     "crate_at": 0.3531077921023608,
+     "bay_at": 0.6974924609484058,
+     "said": "HERON-204: 130, Odile Okafor",
+     "bay_right": true,
+     "right": true
+    },
+    {
+     "crate": "BADGER-126",
+     "bay": 820,
+     "name": "Tomas Takeda",
+     "crate_at": 0.32255656516255243,
+     "bay_at": 0.11341446270273267,
+     "said": "BADGER-126: 820, Tomas Takeda",
+     "bay_right": true,
+     "right": true
+    }
+   ]
+  }
+ ],
+ "repeated": {
+  "size": 65536,
+  "error": null,
+  "output_sha256": "afbf733d1a80e3c9d7ad24da5c5d0c36fb286bff7114ee182a649a8f21b45de4",
+  "outcome": "same"
+ },
+ "seconds": 300.6
+}

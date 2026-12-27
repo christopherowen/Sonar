@@ -1,0 +1,119 @@
+{
+ "schema": "sonar-api/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "api/1",
+ "started_utc": "2026-12-27T20:23:10+00:00",
+ "label": "flux start 1-api",
+ "server": {
+  "url": "http://127.0.0.1:18104",
+  "model": "DeepSeek-V4.1-Flash-1214"
+ },
+ "workload": {
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  },
+  "reasoning_on": {
+   "chat_template_kwargs": {
+    "enable_thinking": true,
+    "thinking": true
+   }
+  },
+  "reasoning_off": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  },
+  "context": 0
+ },
+ "summary": {
+  "server_alive": true,
+  "passed": 13,
+  "total": 14,
+  "failed": ["cached_token_counts"]
+ },
+ "checks": {
+  "chat": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.29
+  },
+  "system_message": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.92
+  },
+  "conversation": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.12
+  },
+  "streaming": {
+   "ok": true,
+   "why": null,
+   "seconds": 3.23
+  },
+  "stop_sequence": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.19
+  },
+  "output_limit": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.12
+  },
+  "tools": {
+   "ok": true,
+   "why": null,
+   "seconds": 19.9
+  },
+  "tools_streamed": {
+   "ok": true,
+   "why": null,
+   "seconds": 16.63
+  },
+  "json_schema": {
+   "ok": true,
+   "why": null,
+   "seconds": 5.66
+  },
+  "reasoning": {
+   "ok": true,
+   "why": null,
+   "seconds": 4.32
+  },
+  "reasoning_off": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.29
+  },
+  "images": {
+   "ok": true,
+   "why": null,
+   "seconds": 5.16
+  },
+  "text_completions": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.1
+  },
+  "cached_token_counts": {
+   "ok": false,
+   "why": "reported 0 reused tokens for a prompt it had just read",
+   "seconds": 25.22
+  },
+  "long_context": {
+   "ok": null,
+   "why": "no --context given",
+   "seconds": 0.0
+  }
+ },
+ "seconds": 94.1
+}

@@ -1,0 +1,69 @@
+{
+ "schema": "sonar-rewrite/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "rewrite/1",
+ "started_utc": "2026-12-27T21:06:55+00:00",
+ "label": "1126 start 1-rewrite",
+ "server": {
+  "url": "http://127.0.0.1:18103",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "rounds": 1,
+  "new_tokens": 512,
+  "edited_tokens": 3072,
+  "seed": 20261224,
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "new": {
+   "n": 1,
+   "tps": 8.185203605453232,
+   "min": 8.185203605453232,
+   "max": 8.185203605453232,
+   "repeated_share": 0.0172
+  },
+  "edited": {
+   "n": 1,
+   "tps": 7.258710060627873,
+   "min": 7.258710060627873,
+   "max": 7.258710060627873,
+   "repeated_share": 0.9418
+  },
+  "speedup": 0.8868087356790856,
+  "exact": 1,
+  "failed": 0
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "kind": "new",
+   "tps": 8.185203605453232,
+   "completion_tokens": 512,
+   "repeated_share": 0.0172,
+   "token_times": "approximate",
+   "finish_reason": "length",
+   "error": null
+  },
+  {
+   "round": 0,
+   "kind": "edited",
+   "tps": 7.258710060627873,
+   "completion_tokens": 986,
+   "repeated_share": 0.9418,
+   "token_times": "approximate",
+   "finish_reason": "stop",
+   "error": null,
+   "exact": true
+  }
+ ],
+ "seconds": 216.6
+}

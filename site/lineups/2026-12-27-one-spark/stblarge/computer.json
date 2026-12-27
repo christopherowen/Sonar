@@ -1,0 +1,63 @@
+{
+ "schema": "sonar-computer/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "computer/1",
+ "started_utc": "2026-12-27T21:23:10+00:00",
+ "label": "stb start 3-computer",
+ "server": {
+  "url": "http://127.0.0.1:18102",
+  "model": "DeepSeek-V4.1-Flash-1214"
+ },
+ "workload": {
+  "pointing": 3,
+  "tasks": 1,
+  "together": 4,
+  "max_tokens": 2048,
+  "max_turns": 12,
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "pointing": {
+   "right": 0,
+   "total": 1
+  },
+  "tasks": {
+   "right": 0,
+   "total": 0,
+   "seconds": null
+  },
+  "together": {
+   "right": 0,
+   "total": 0,
+   "pictures_per_s": null
+  },
+  "supported": false,
+  "failed": 0,
+  "first_error": "HTTPError: HTTP Error 400: Bad Request: {\"error\": {\"message\": \"image: DeepSeek-V4.1 vision is unavailable (STBL_VISION=0, missing vision weights, or built without cuBLAS)\", \"type\": \"invalid_request_error\", \"code\": 400}}"
+ },
+ "pointing": [
+  {
+   "screen": [1920, 1080],
+   "target": "SETTINGS",
+   "bbox": [1299, 809, 1509, 885],
+   "found": null,
+   "right": false,
+   "seconds": 0.058,
+   "error": "HTTPError: HTTP Error 400: Bad Request: {\"error\": {\"message\": \"image: DeepSeek-V4.1 vision is unavailable (STBL_VISION=0, missing vision weights, or built without cuBLAS)\", \"type\": \"invalid_request_error\", \"code\": 400}}"
+  }
+ ],
+ "tasks": [],
+ "together": {
+  "seconds": 0,
+  "pictures": []
+ },
+ "seconds": 0.1
+}

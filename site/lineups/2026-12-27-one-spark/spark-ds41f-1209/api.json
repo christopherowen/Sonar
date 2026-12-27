@@ -1,0 +1,119 @@
+{
+ "schema": "sonar-api/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "api/1",
+ "started_utc": "2026-12-27T20:04:37+00:00",
+ "label": "1209 start 1-api",
+ "server": {
+  "url": "http://127.0.0.1:18102",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  },
+  "reasoning_on": {
+   "chat_template_kwargs": {
+    "enable_thinking": true,
+    "thinking": true
+   }
+  },
+  "reasoning_off": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  },
+  "context": 0
+ },
+ "summary": {
+  "server_alive": true,
+  "passed": 14,
+  "total": 14,
+  "failed": []
+ },
+ "checks": {
+  "chat": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.35
+  },
+  "system_message": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.76
+  },
+  "conversation": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.17
+  },
+  "streaming": {
+   "ok": true,
+   "why": null,
+   "seconds": 2.16
+  },
+  "stop_sequence": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.85
+  },
+  "output_limit": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.73
+  },
+  "tools": {
+   "ok": true,
+   "why": null,
+   "seconds": 18.8
+  },
+  "tools_streamed": {
+   "ok": true,
+   "why": null,
+   "seconds": 15.37
+  },
+  "json_schema": {
+   "ok": true,
+   "why": null,
+   "seconds": 6.94
+  },
+  "reasoning": {
+   "ok": true,
+   "why": null,
+   "seconds": 3.97
+  },
+  "reasoning_off": {
+   "ok": true,
+   "why": null,
+   "seconds": 0.71
+  },
+  "images": {
+   "ok": true,
+   "why": null,
+   "seconds": 6.79
+  },
+  "text_completions": {
+   "ok": true,
+   "why": null,
+   "seconds": 1.15
+  },
+  "cached_token_counts": {
+   "ok": true,
+   "why": null,
+   "seconds": 21.16
+  },
+  "long_context": {
+   "ok": null,
+   "why": "no --context given",
+   "seconds": 0.0
+  }
+ },
+ "seconds": 87.0
+}

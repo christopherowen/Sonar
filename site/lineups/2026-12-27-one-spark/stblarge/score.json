@@ -1,0 +1,31 @@
+{
+ "schema": "sonar-score/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "score/1",
+ "started_utc": "2026-12-27T21:24:33+00:00",
+ "label": "stb start 3-score",
+ "server": {
+  "url": "http://127.0.0.1:18102",
+  "model": "DeepSeek-V4.1-Flash-1214"
+ },
+ "workload": {
+  "tokens": 4096,
+  "skip": 24
+ },
+ "summary": {
+  "supported": false,
+  "failed": 0,
+  "tokens": 0,
+  "nll": null
+ },
+ "way": null,
+ "why": {
+  "echo": "the server's log-probabilities cannot be used (0 after the first 24)",
+  "prompt_logprobs": "the server's log-probabilities cannot be used (0 after the first 24)"
+ },
+ "parts": {},
+ "seconds": 7.5
+}

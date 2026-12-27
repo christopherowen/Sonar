@@ -54,9 +54,9 @@
       "url": "https://github.com/knapcio/ds41-fast",
       "releases": "knapcio/ds41-fast",
       "current": {
-        "version": "v0.20.0",
+        "version": "v0.20.2",
         "published": "2026-12-27",
-        "url": "https://github.com/knapcio/ds41-fast/releases/tag/v0.20.0",
+        "url": "https://github.com/knapcio/ds41-fast/releases/tag/v0.20.2",
         "checked": "2026-12-27"
       },
       "reviewed": "v0.20.0",
@@ -240,9 +240,9 @@
       "url": "https://github.com/ZackO2o/NaiZi",
       "releases": "ZackO2o/NaiZi",
       "current": {
-        "version": "v1.3.0",
+        "version": "v1.4.0",
         "published": "2026-12-27",
-        "url": "https://github.com/ZackO2o/NaiZi/releases/tag/v1.3.0",
+        "url": "https://github.com/ZackO2o/NaiZi/releases/tag/v1.4.0",
         "checked": "2026-12-27"
       },
       "mode": "with --strict, which is not its default",
@@ -291,9 +291,9 @@
       "slot": 16,
       "url": "https://github.com/joyzhang14-14/STBLarge",
       "current": {
-        "version": "main, 26 December",
-        "published": "2026-12-26",
-        "url": "https://github.com/joyzhang14-14/STBLarge/commit/b0b88555d7108f28fd7423ba18c8f1d1837f1b8f",
+        "version": "main, 27 December",
+        "published": "2026-12-27",
+        "url": "https://github.com/joyzhang14-14/STBLarge/commit/13f9d7dcdaf99f38b1a5a95730c2fd16a9988e67",
         "checked": "2026-12-27"
       },
       "mode": "with its exact prefill, which is its default",

@@ -1,0 +1,168 @@
+{
+ "schema": "sonar-run/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "run/1",
+ "started_utc": "2026-12-27T20:25:41+00:00",
+ "label": "flux start 1-c4",
+ "server": {
+  "url": "http://127.0.0.1:18104",
+  "model": "DeepSeek-V4.1-Flash-1214",
+  "adapter": "openai"
+ },
+ "workload": {
+  "mode": "closed",
+  "concurrency": 4,
+  "rate": 1.0,
+  "warmup_s": 10.0,
+  "duration_s": 45.0,
+  "batches": 10,
+  "max_tokens": 128,
+  "fixed_length": true,
+  "seed": 0,
+  "max_inflight": 512,
+  "context_tokens": 0,
+  "prompts": "default",
+  "prompt_count": 256,
+  "prompts_sha256": "f5efd3d7a272672d9d039370d0a551ede96617e01ffde7d9a8fa17889cf1c7a0",
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "requests": {
+   "sent": 9,
+   "failed": 1,
+   "rejected": 0,
+   "approximate_token_times": 8,
+   "first_error": "HTTPError: HTTP Error 429: Too Many Requests: {\"error\":{\"message\":\"Scheduler admission queue is full; retry later\",\"type\":\"rate_limit_exceeded\",\"param\":null,\"code\":null}}",
+   "turned_away": 1,
+   "foreign": 0,
+   "started_in_window": 4,
+   "unfinished": 4
+  },
+  "output_tps": {
+   "n": 10,
+   "mean": 9.377777777777776,
+   "sd": 1.1076489269640737,
+   "min": 8.0,
+   "max": 11.11111111111111,
+   "ci95": 0.7923092599842501,
+   "ci95_pct": 8.448795426372335,
+   "batches": [8.44, 9.33, 11.11, 8.0, 9.56, 10.89, 8.0, 8.67, 10.0, 9.78]
+  },
+  "server": {
+   "generation_tps": {
+    "n": 10,
+    "mean": 9.377886590883021,
+    "sd": 1.1035166079711707,
+    "min": 7.9986288608187,
+    "max": 10.891137707943173,
+    "ci95": 0.7893533824281189,
+    "ci95_pct": 8.41717773805786
+   },
+   "preemptions": {
+    "n": 10,
+    "mean": 0.0,
+    "sd": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "ci95": 0.0,
+    "ci95_pct": null
+   },
+   "prompt_tps": {
+    "n": 10,
+    "mean": 1.7109804705797855,
+    "sd": 2.771500599818467,
+    "min": 0.0,
+    "max": 6.444292824567425,
+    "ci95": 1.9824743525069093,
+    "ci95_pct": 115.86773704290879
+   }
+  },
+  "server_batches": {
+   "generation_tps": [8.44478472235003, 9.554729604408939, 10.891137707943173, 7.999899329254646, 9.554312516128915, 10.890546911740355, 7.9986288608187, 8.666462764073433, 10.445248819137499, 9.333114672974522],
+   "preemptions": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+   "prompt_tps": [0.0, 5.332872337344525, 0.0, 0.0, 5.332639543885906, 0.0, 0.0, 6.444292824567425, 0.0, 0.0]
+  },
+  "inflight_mean": 3.9999898865333914,
+  "requests_per_s": 0.08888888888888889,
+  "latency": {
+   "ttft_s": {
+    "n": 4,
+    "mean": 42.8067263414996,
+    "p50": 42.644181651994586,
+    "p90": 43.12926637700002,
+    "p99": 43.12926637700002
+   },
+   "tpot_ms": {
+    "n": 4,
+    "mean": 94.09875558266658,
+    "p50": 90.99673466927896,
+    "p90": 99.88122408662824,
+    "p99": 99.88122408662824
+   },
+   "per_user_tps": {
+    "n": 4,
+    "mean": 10.644387498807228,
+    "p50": 10.504684763766392,
+    "p90": 11.071568196479664,
+    "p99": 11.071568196479664
+   },
+   "e2e_s": {
+    "n": 4,
+    "mean": 54.757268300498254,
+    "p50": 54.630465462003485,
+    "p90": 55.32909711099637,
+    "p99": 55.32909711099637
+   },
+   "pauses": {
+    "gap_s": {
+     "n": 502,
+     "mean": 0.09518482915734648,
+     "p50": 0.1332393049960956,
+     "p95": 0.20283719500002917,
+     "p99": 0.22977243800414726
+    },
+    "max_s": 0.2573191219998989,
+    "long_pause_s": 0.5,
+    "long_pause_share": 0.0
+   },
+   "fairness": 0.9984114651987988
+  }
+ },
+ "request_table": {
+  "columns": ["index", "prompt", "slot", "sent", "first", "last", "end", "prompt_tokens", "completion_tokens", "first_tokens", "chunks", "error", "answer"],
+  "window": [10.0, 55.0],
+  "rows": [
+   [
+    0,
+    "d001",
+    0,
+    0.0006,
+    null,
+    null,
+    0.0039,
+    null,
+    null,
+    null,
+    0,
+    "HTTPError: HTTP Error 429: Too Many Requests: {\"error\":{\"message\":\"Scheduler admission queue is full; retry later\",\"type\":\"rate_limit_exceeded\",\"param\":null,\"code\":null}}",
+    "6e340b9cffb37a98"
+   ],
+   [1, "d088", 1, 0.0009, 1.9253, 13.2208, 13.2246, 23, 128, 1, 128, null, "2862479ae8108bbb"],
+   [2, "d132", 2, 0.0012, 15.1449, 26.1375, 26.141, 24, 128, 1, 127, null, "1a553b0d0d601257"],
+   [3, "d233", 3, 0.0013, 28.2986, 40.2018, 40.2049, 24, 128, 1, 128, null, "67a4189d19242a9a"],
+   [4, "d162", 0, 1.0049, 42.3798, 54.2847, 54.2887, 29, 128, 1, 123, null, "709856ac5d7b61a0"],
+   [5, "d039", 1, 13.2248, 56.1376, 67.6042, 67.6085, 23, 128, 1, 128, null, "d1689881185d2a01"],
+   [6, "d185", 2, 26.1411, 69.2704, 80.8225, 80.8269, 21, 128, 1, 128, null, "e7d2c39c4530d381"],
+   [7, "d237", 3, 40.205, 82.7457, 94.8304, 94.8355, 22, 128, 1, 127, null, "2f5420343680ebd6"],
+   [8, "d238", 0, 54.2888, 96.933, 109.6124, 109.6179, 22, 128, 1, 123, null, "4c00a59a25ff917e"]
+  ]
+ }
+}

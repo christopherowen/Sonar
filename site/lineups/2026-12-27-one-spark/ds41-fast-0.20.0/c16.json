@@ -1,0 +1,107 @@
+{
+ "schema": "sonar-run/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "run/1",
+ "started_utc": "2026-12-27T19:14:39+00:00",
+ "label": "fast start 1-c16",
+ "server": {
+  "url": "http://127.0.0.1:18102",
+  "model": "deepseek-v4.1-flash-1214",
+  "adapter": "openai"
+ },
+ "workload": {
+  "mode": "closed",
+  "concurrency": 16,
+  "rate": 1.0,
+  "warmup_s": 15.0,
+  "duration_s": 45.0,
+  "batches": 10,
+  "max_tokens": 128,
+  "fixed_length": true,
+  "seed": 0,
+  "max_inflight": 512,
+  "context_tokens": 0,
+  "prompts": "default",
+  "prompt_count": 256,
+  "prompts_sha256": "f5efd3d7a272672d9d039370d0a551ede96617e01ffde7d9a8fa17889cf1c7a0",
+  "extra_body": {
+   "chat_template_kwargs": {
+    "enable_thinking": false,
+    "thinking": false
+   }
+  }
+ },
+ "summary": {
+  "requests": {
+   "sent": 16,
+   "failed": 0,
+   "rejected": 0,
+   "approximate_token_times": 16,
+   "foreign": null,
+   "started_in_window": 0,
+   "unfinished": 16
+  },
+  "output_tps": {
+   "n": 10,
+   "mean": 13.688888888888888,
+   "sd": 1.9603756533715573,
+   "min": 10.444444444444445,
+   "max": 17.333333333333332,
+   "ci95": 1.4022708327548785,
+   "ci95_pct": 10.243861602917132,
+   "batches": [13.11, 17.33, 15.11, 14.0, 14.0, 10.89, 14.22, 14.0, 10.44, 13.78]
+  },
+  "server": {},
+  "server_batches": {},
+  "inflight_mean": 16.0,
+  "requests_per_s": 0.0,
+  "latency": {
+   "ttft_s": {
+    "n": 0
+   },
+   "tpot_ms": {
+    "n": 0
+   },
+   "per_user_tps": {
+    "n": 0
+   },
+   "e2e_s": {
+    "n": 0
+   },
+   "pauses": {
+    "gap_s": {
+     "n": 0
+    },
+    "max_s": null,
+    "long_pause_s": 0.5,
+    "long_pause_share": null
+   },
+   "fairness": null
+  }
+ },
+ "request_table": {
+  "columns": ["index", "prompt", "slot", "sent", "first", "last", "end", "prompt_tokens", "completion_tokens", "first_tokens", "chunks", "error", "answer"],
+  "window": [15.0, 60.0],
+  "rows": [
+   [0, "d001", 0, 0.0008, 1.3058, 163.0871, 163.0872, 19, 128, 1, 128, null, "2aec86027ab96e27"],
+   [1, "d088", 1, 0.001, 5.8376, 164.458, 164.4587, 23, 128, 1, 127, null, "6ca32ea492aadcbf"],
+   [2, "d132", 2, 0.0013, 5.8375, 164.4569, 164.457, 24, 128, 1, 119, null, "1a553b0d0d601257"],
+   [3, "d233", 3, 0.0021, 5.8398, 164.459, 164.4598, 24, 128, 1, 128, null, "8facf9c70b5e809e"],
+   [4, "d162", 4, 0.003, 5.8385, 164.4609, 164.4611, 29, 128, 1, 115, null, "e785a1380632be8d"],
+   [5, "d039", 5, 0.0035, 5.8382, 164.4581, 164.4592, 23, 128, 1, 120, null, "c5cc320835ab4d8c"],
+   [6, "d185", 6, 0.004, 5.8389, 164.4573, 164.4583, 21, 128, 1, 128, null, "32f2fec996fd9b04"],
+   [7, "d237", 7, 0.0045, 5.8376, 164.4579, 164.4586, 22, 128, 1, 126, null, "2a0eb55c63cf82a8"],
+   [8, "d238", 8, 0.0052, 5.8399, 164.4604, 164.461, 22, 128, 1, 114, null, "47e6d71e873c53d2"],
+   [9, "d159", 9, 0.0054, 5.8395, 164.4597, 164.4604, 20, 128, 1, 125, null, "d9ca7a8ae65b9d80"],
+   [10, "d164", 10, 0.0056, 5.8396, 164.4589, 164.459, 23, 128, 1, 121, null, "f4c96ff7d5cce6b5"],
+   [11, "d076", 11, 0.0058, 5.8377, 164.4581, 164.4582, 22, 128, 1, 128, null, "7b2db4e50830349b"],
+   [12, "d059", 12, 0.0067, 5.8397, 164.46, 164.4607, 21, 128, 1, 126, null, "9183952bbe06c0b0"],
+   [13, "d144", 13, 0.0071, 5.8396, 164.4606, 164.4609, 18, 128, 1, 126, null, "4a3900d675b662d7"],
+   [14, "d097", 14, 0.0075, 5.8388, 164.4586, 164.4595, 22, 128, 1, 128, null, "26e119d107197917"],
+   [15, "d094", 15, 0.008, 5.8392, 164.4594, 164.4602, 20, 128, 1, 104, null, "014dd710ff680edc"]
+  ]
+ }
+}

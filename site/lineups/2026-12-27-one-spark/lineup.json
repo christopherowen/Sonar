@@ -1,0 +1,16 @@
+{
+  "schema": "sonar-site-lineup/1",
+  "title": "One Spark, 27 December 2026",
+  "date": "2026-12-27",
+  "shape": "tp1",
+  "hardware": "One DGX Spark, restarted before each run",
+  "client": "The test client ran on another Spark; the same prompts and a limit of 30 minutes for every engine",
+  "runs": 1,
+  "tool": "Sonar",
+  "source": "https://github.com/christopherowen/Sonar/tree/main/site/lineups/2026-12-27-one-spark",
+  "notes": [
+    "Each engine ran once, so small differences mean little.",
+    "Three Sparks of the same model shared the work, one engine at a time on each. Each result says which kernel and driver its machine had.",
+    "Flux Engine took 33 minutes over two starts, because a fault in Sonar ended its first run early."
+  ]
+}

@@ -1,0 +1,501 @@
+{
+ "schema": "sonar-suite/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "suite": {
+  "name": "lineup-one-spark",
+  "version": 2,
+  "description": "The engine page's tests for one Spark, within 30 minutes. Every category comes first, then one conversation grows to the engine's full context in the time that is left; it stands in for the separate tests of reading, finding facts and coming back. The load goes to 16 requests at once, the most any one-Spark engine was set up for when this was written.",
+  "limit_s": 1800,
+  "without": [
+   "interrupt",
+   "sessions"
+  ],
+  "steps": [
+   {
+    "id": "api",
+    "needs_s": 100,
+    "command": "api",
+    "args": {
+     "reasoning_on": {
+      "chat_template_kwargs": {
+       "thinking": true,
+       "enable_thinking": true
+      }
+     },
+     "reasoning_off": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     },
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "c1",
+    "needs_s": 60,
+    "command": "run",
+    "args": {
+     "mode": "closed",
+     "concurrency": 1,
+     "warmup": 5,
+     "duration": 45,
+     "max_tokens": 128,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "c4",
+    "needs_s": 80,
+    "command": "run",
+    "args": {
+     "mode": "closed",
+     "concurrency": 4,
+     "warmup": 10,
+     "duration": 45,
+     "max_tokens": 128,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "c16",
+    "needs_s": 165,
+    "command": "run",
+    "args": {
+     "mode": "closed",
+     "concurrency": 16,
+     "warmup": 15,
+     "duration": 45,
+     "max_tokens": 128,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "arrivals",
+    "needs_s": 160,
+    "command": "run",
+    "args": {
+     "mode": "poisson",
+     "rate": 0.1,
+     "warmup": 10,
+     "duration": 130,
+     "max_tokens": 128,
+     "long_share": 0.2,
+     "long_tokens": 8192,
+     "slo_ttft": 3,
+     "slo_long_ttft": 15,
+     "slo_gap": 500,
+     "no_vllm": true,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "rewrite",
+    "needs_s": 70,
+    "command": "rewrite",
+    "args": {
+     "rounds": 1,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     },
+     "new_tokens": 512
+    }
+   },
+   {
+    "id": "agents",
+    "needs_s": 240,
+    "command": "agents",
+    "args": {
+     "rounds": 1,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "computer",
+    "needs_s": 80,
+    "command": "computer",
+    "args": {
+     "pointing": 3,
+     "tasks": 1,
+     "together": 4,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   },
+   {
+    "id": "check",
+    "needs_s": 100,
+    "command": "check",
+    "args": {
+     "file": "site/checks/deepseek_v41_start_token.py"
+    }
+   },
+   {
+    "id": "score",
+    "needs_s": 25,
+    "command": "score",
+    "args": {
+     "tokens": 4096
+    }
+   },
+   {
+    "id": "climb",
+    "needs_s": 330,
+    "time_left": "time_limit",
+    "command": "climb",
+    "args": {
+     "sizes": [
+      16384,
+      65536,
+      262144,
+      524288,
+      1048576
+     ],
+     "again": 65536,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "suite_sha256": "14df16d1ead9b87417212111a42a2cd3d8ddbb9bcf886eab07cceb42b6927108",
+ "label": "flux start 1",
+ "corpus": null,
+ "started_utc": "2026-12-27T20:23:10+00:00",
+ "steps": [
+  {
+   "id": "api",
+   "command": "api",
+   "output": "api.json",
+   "exit": 0,
+   "seconds": 94.1,
+   "energy": {
+    "seconds": 94.1,
+    "samples": 94,
+    "max_gpu_c": 57.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 95.3,
+    "joules": 8968.5
+   }
+  },
+  {
+   "id": "c1",
+   "command": "run",
+   "output": "c1.json",
+   "exit": 0,
+   "seconds": 57.5,
+   "energy": {
+    "seconds": 57.5,
+    "samples": 57,
+    "max_gpu_c": 56.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 97.5,
+    "joules": 5605.2,
+    "output_tokens": 512,
+    "joules_per_1k_output_tokens": 10947.7
+   }
+  },
+  {
+   "id": "c4",
+   "command": "run",
+   "output": "c4.json",
+   "exit": 1,
+   "seconds": 109.6,
+   "energy": {
+    "seconds": 109.6,
+    "samples": 110,
+    "max_gpu_c": 57.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 99.6,
+    "joules": 10923.6
+   }
+  },
+  {
+   "id": "c16",
+   "command": "run",
+   "output": "c16.json",
+   "exit": null,
+   "seconds": 0.0,
+   "left_out": "the engine runs 1 at once, and 4 streams already had to wait",
+   "out_of_reach": true
+  },
+  {
+   "id": "arrivals",
+   "command": "run",
+   "output": "arrivals.json",
+   "exit": 0,
+   "seconds": 289.2,
+   "energy": {
+    "seconds": 289.2,
+    "samples": 289,
+    "max_gpu_c": 62.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 100.4,
+    "joules": 29030.5,
+    "output_tokens": 2176,
+    "joules_per_1k_output_tokens": 13341.2
+   }
+  },
+  {
+   "id": "rewrite",
+   "command": "rewrite",
+   "output": "rewrite.json",
+   "exit": 0,
+   "seconds": 141.3,
+   "energy": {
+    "seconds": 141.3,
+    "samples": 141,
+    "max_gpu_c": 58.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 99.8,
+    "joules": 14097.7,
+    "output_tokens": 1498,
+    "joules_per_1k_output_tokens": 9411.0
+   }
+  },
+  {
+   "id": "agents",
+   "command": "agents",
+   "output": "agents.json",
+   "exit": 0,
+   "seconds": 455.3,
+   "energy": {
+    "seconds": 455.3,
+    "samples": 455,
+    "max_gpu_c": 59.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 98.0,
+    "joules": 44622.0
+   }
+  },
+  {
+   "id": "computer",
+   "command": "computer",
+   "output": "computer.json",
+   "exit": 0,
+   "seconds": 359.7,
+   "energy": {
+    "seconds": 359.7,
+    "samples": 360,
+    "max_gpu_c": 64.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 123.5,
+    "joules": 44428.0
+   }
+  },
+  {
+   "id": "check",
+   "command": "check",
+   "output": "check.json",
+   "exit": 0,
+   "seconds": 200.5,
+   "energy": {
+    "seconds": 200.5,
+    "samples": 200,
+    "max_gpu_c": 59.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 98.2,
+    "joules": 19696.3
+   }
+  },
+  {
+   "id": "score",
+   "command": "score",
+   "output": "score.json",
+   "exit": 0,
+   "seconds": 7.5,
+   "energy": {
+    "seconds": 7.5,
+    "samples": 8,
+    "max_gpu_c": 58.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 101.2,
+    "joules": 764.0
+   }
+  },
+  {
+   "id": "climb",
+   "command": "climb",
+   "output": "climb.json",
+   "exit": 0,
+   "seconds": 285.3,
+   "energy": {
+    "seconds": 285.3,
+    "samples": 285,
+    "max_gpu_c": 64.0,
+    "thermal_slowdown_s": 0.0,
+    "watts": 121.9,
+    "joules": 34782.1
+   }
+  }
+ ],
+ "build": {
+  "engine": "flux",
+  "version": "main, not released yet",
+  "released": true,
+  "seats": 1
+ },
+ "machines": [
+  {
+   "model": "NVIDIA DGX Spark",
+   "revision": "A.7",
+   "firmware": "5.36_0ACUM027",
+   "kernel": "7.0.0-1027-nvidia-64k",
+   "page_size": 65536,
+   "driver": "580.196.07",
+   "gpu": "NVIDIA GB10",
+   "os": "Ubuntu 24.04.5 LTS",
+   "dgx_os": "7.6.0",
+   "network_firmware": "28.45.4028"
+  }
+ ],
+ "startup": {
+  "schema": "sonar-startup/1",
+  "tool": {
+   "name": "sonar",
+   "version": "1.2.0"
+  },
+  "test": "startup/1",
+  "started_utc": "2026-12-27T20:21:54+00:00",
+  "label": null,
+  "server": {
+   "url": "http://127.0.0.1:18104",
+   "model": "DeepSeek-V4.1-Flash-1214"
+  },
+  "workload": {
+   "question": "Name three colours.",
+   "max_tokens": 16,
+   "extra_body": {
+    "chat_template_kwargs": {
+     "thinking": false,
+     "enable_thinking": false
+    }
+   }
+  },
+  "summary": {
+   "listed_s": 13.12,
+   "first_token_s": 15.21,
+   "error": null,
+   "up_s": [
+    88.26
+   ],
+   "restarted": true
+  }
+ },
+ "power": {
+  "test": "power/1",
+  "scope": "system",
+  "machines": 1
+ },
+ "limits": {
+  "longest": 65536,
+  "longest_from": "the server",
+  "seats": 1
+ },
+ "continued": [
+  {
+   "started_utc": "2026-12-27T20:57:35+00:00",
+   "machines": [
+    {
+     "model": "NVIDIA DGX Spark",
+     "revision": "A.7",
+     "firmware": "5.36_0ACUM027",
+     "kernel": "7.0.0-1027-nvidia-64k",
+     "page_size": 65536,
+     "driver": "580.196.07",
+     "gpu": "NVIDIA GB10",
+     "os": "Ubuntu 24.04.5 LTS",
+     "dgx_os": "7.6.0",
+     "network_firmware": "28.45.4028"
+    }
+   ],
+   "startup": {
+    "schema": "sonar-startup/1",
+    "tool": {
+     "name": "sonar",
+     "version": "1.2.0"
+    },
+    "test": "startup/1",
+    "started_utc": "2026-12-27T20:56:19+00:00",
+    "label": null,
+    "server": {
+     "url": "http://127.0.0.1:18104",
+     "model": "DeepSeek-V4.1-Flash-1214"
+    },
+    "workload": {
+     "question": "Name three colours.",
+     "max_tokens": 16,
+     "extra_body": {
+      "chat_template_kwargs": {
+       "thinking": false,
+       "enable_thinking": false
+      }
+     }
+    },
+    "summary": {
+     "listed_s": 12.61,
+     "first_token_s": 14.74,
+     "error": null,
+     "up_s": [
+      88.28
+     ],
+     "restarted": true
+    }
+   },
+   "power": {
+    "test": "power/1",
+    "scope": "system",
+    "machines": 1
+   },
+   "steps_before": 8
+  }
+ ],
+ "finished_utc": "2026-12-27T21:05:48+00:00"
+}

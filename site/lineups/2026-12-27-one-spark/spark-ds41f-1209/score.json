@@ -1,0 +1,59 @@
+{
+ "schema": "sonar-score/1",
+ "tool": {
+  "name": "sonar",
+  "version": "1.2.0"
+ },
+ "test": "score/1",
+ "started_utc": "2026-12-27T20:24:07+00:00",
+ "label": "1209 start 1-score",
+ "server": {
+  "url": "http://127.0.0.1:18102",
+  "model": "deepseek-v4.1-flash"
+ },
+ "workload": {
+  "tokens": 4096,
+  "skip": 24
+ },
+ "summary": {
+  "supported": true,
+  "failed": 0,
+  "tokens": 4380,
+  "nll": 1.5798537467485578
+ },
+ "way": "echo",
+ "why": {},
+ "parts": {
+  "story": {
+   "sha256": "edb730e485e0998f210fd8a064b2f4bf298e823c1f040dadc8048c394b657e38",
+   "tokens": 127,
+   "nll": 2.1416163796074983,
+   "error": null
+  },
+  "instructions": {
+   "sha256": "02c0497d0736354ffcd497af66758a90d4471a80105d2bc87b4aa5f3a743af95",
+   "tokens": 120,
+   "nll": 1.9772624975184347,
+   "error": null
+  },
+  "reasoning": {
+   "sha256": "0cd3fa167e240230554d91d83732a7876e12ddff64a804d04abfa0bb436b3b92",
+   "tokens": 126,
+   "nll": 0.870884394936891,
+   "error": null
+  },
+  "table": {
+   "sha256": "4ef2d44189a010518cc1d96927b57c50a5a3cf5e6e3ee5586194c1884eae41e5",
+   "tokens": 212,
+   "nll": 0.37403877268669,
+   "error": null
+  },
+  "code": {
+   "sha256": "4a014f3aebe7bbf9651605fbe0311dd82194d210d7a6732b4042b885951cec0b",
+   "tokens": 3795,
+   "nll": 1.6393873457904327,
+   "error": null
+  }
+ },
+ "seconds": 35.5
+}
