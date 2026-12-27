@@ -432,4 +432,3 @@ def command(args: argparse.Namespace) -> int:
                       "events": [len(spark["events"]) for spark in made["sparks"]], "clock_error_us": result["clock_error_us"],
                       "share_us": made["sparks"][0]["share_us"], "output": args.output}), flush=True)
     return 0
-
