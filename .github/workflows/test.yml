@@ -12,14 +12,11 @@ permissions:
 jobs:
   unit:
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        python: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"  # the Sparks' own
       - name: Unit tests (standard library only)
         run: python -m unittest discover -s tests -t .
       - name: Unit tests with the JSON Schema validator
