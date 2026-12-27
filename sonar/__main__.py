@@ -10,12 +10,13 @@ import gzip
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.request
 
 from . import (SCHEMA, __version__, acceptance, agents, api, behaviour, canonical, check, computer, determinism, engine,
-               load, matrix, model_evidence, power, prefill, probes, prompts, recall, repeatability, report, returning,
+               load, machines, matrix, model_evidence, power, prefill, probes, prompts, recall, repeatability, report, returning,
                rewrite, score, sessions, site, stall, streams, suite, trace, verdict, versions, workload)
 
 # The tests that need nothing beyond a chat server, each a module with its own arguments.
@@ -345,6 +346,21 @@ def command_suite(args: argparse.Namespace) -> int:
             watch = options["power"] = power.PowerWatch(args.power_node, args.power_meter)
         except ValueError as error:
             raise SystemExit(f"--power-node: {error}") from error
+    nodes = list(dict.fromkeys([*args.node, *args.power_node]))
+    described = {}
+    if nodes:
+        try:
+            described = {"machines": machines.describe(nodes)}
+        except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+            if options:
+                options["power"].close()
+            raise SystemExit(f"--node: {error}") from error
+        for number, found in enumerate(described["machines"], 1):
+            if missing := [name for name in machines.NEEDED if not found.get(name)]:
+                progress(f"sonar: machine {number} of {len(nodes)} doesn't say its {' or '.join(missing)}; "
+                         "the engine page can't take this run")
+    else:
+        progress("sonar: the machines' model, kernel and driver go unrecorded; name each one with --node")
     try:
         if options:
             try:
@@ -355,7 +371,7 @@ def command_suite(args: argparse.Namespace) -> int:
                 progress("sonar: only GPU power can be read here; on a DGX Spark, "
                          "'sudo python3 sonar/power_sensor.py on' turns on the whole machine's sensor")
         index = suite.run(main, args.url, definition, args.out, label=args.label, corpus=args.corpus,
-                          metadata=metadata, log=progress, model_evidence=model_evidence.from_environment(), **options)
+                          metadata=metadata, log=progress, model_evidence=model_evidence.from_environment(), **options, **described)
     finally:
         if options:
             watch.close()
@@ -512,6 +528,9 @@ def build_parser() -> argparse.ArgumentParser:
     fixed.add_argument("--label", help="name for tables")
     fixed.add_argument("--metadata", metavar="JSON",
                        help="a JSON file recorded in suite.json as given (the deployment's identity)")
+    fixed.add_argument("--node", action="append", default=[], metavar="MACHINE",
+                       help="record this machine's model, kernel and NVIDIA driver, 'local' or an ssh name (repeat for each "
+                            "one that serves the model; every --power-node is recorded too)")
     fixed.add_argument("--power-node", action="append", default=[], metavar="MACHINE",
                        help="record power and heat on this machine, 'local' or an ssh name (repeat for each one that "
                             "serves the model)")

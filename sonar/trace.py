@@ -22,7 +22,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import chat, client, inside, versions
+from . import chat, client, inside, machines, versions
 
 SCHEMA = "sonar-trace/1"
 RECORDING = "sonar-recording/1"  # everything recorded, kept with --raw
@@ -410,7 +410,8 @@ def command(args: argparse.Namespace) -> int:
             model = args.model or model_id(args.url)
             began = started()
             raw, about, window = (_writing if args.what == "write" else _reading)(args, model, extra, progress)
-            kept = {"schema": RECORDING, "what": args.what, "about": about, "window": window, "raw": raw, "clocks": clocks(args.nodes, args.address), "started_utc": began}
+            kept = {"schema": RECORDING, "what": args.what, "about": about, "window": window, "raw": raw, "clocks": clocks(args.nodes, args.address), "started_utc": began,
+                    "machines": machines.describe(args.nodes)}
             if args.raw:
                 with gzip.open(args.raw, "wt") as file:
                     file.write(json.dumps(kept))
@@ -420,11 +421,13 @@ def command(args: argparse.Namespace) -> int:
             ranks.append([(start + clock["offset_ns"], end + clock["offset_ns"], *rest) for start, end, *rest in events])
         chosen = reading(ranks, kept["window"][1] - kept["window"][0]) if kept["window"] else cut(ranks)
         made = record(chosen, rules, kept["what"], args.inside)
-    except (TraceError, versions.VersionError, inside.InsideError, chat.ChatError, OSError, subprocess.TimeoutExpired) as error:
+    except (RuntimeError, versions.VersionError, inside.InsideError, chat.ChatError, OSError, subprocess.TimeoutExpired) as error:
         raise SystemExit(f"sonar trace: {error}") from error
     result = {**versions.stamp(SCHEMA), "kernels_sha256": rules_digest(rules), "engine": args.engine, "version": args.engine_version, "released": not args.unreleased, "shape": args.shape,
               "note": args.note, "what": kept["what"], **kept["about"], "started_utc": kept["started_utc"],
               "clock_error_us": round(max(clock["error_ns"] for clock in kept["clocks"]) / 1000, 1), **made}
+    if kept.get("machines"):
+        result["machines"] = kept["machines"]
     if "tokens_per_s" in result:
         result["step_tokens"] = round(result["tokens_per_s"] * made["length_us"] / 1e6 / result["streams"], 2)
     Path(args.output).write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8")

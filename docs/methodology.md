@@ -388,6 +388,16 @@ compares with like:
 
 A step whose readings stopped for ten seconds has no figure. `power.json` keeps them all.
 
+## The machines
+
+A driver or kernel update can change an engine's speed by itself, so a suite records what it ran on.
+`suite --node MACHINE` (repeat it; every `--power-node` counts too) asks each machine once, over ssh or
+locally, for its maker and model, kernel, memory page size, NVIDIA driver, operating system, and board
+and network-card firmware. Host names, addresses and serial numbers are not read. The engine page
+needs the model, kernel and driver of every Spark in the setup, and both starts on machines that say
+the same; the suite warns before it starts when a machine leaves one out. SparkModelBench Protocol 5 results never kept this, so the page says
+"not recorded" for them.
+
 ## The model barrier
 
 A suite run can be bound to a frozen contract (`SONAR_MODEL_CONTRACT`, by exact SHA-256 in

@@ -102,9 +102,10 @@ def output_name(step: dict) -> str:
 
 def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, corpus: str | None = None,
         metadata: dict | None = None, log=print, model_evidence: dict | None = None,
-        power: power_api.PowerWatch | None = None) -> dict:
+        power: power_api.PowerWatch | None = None, machines: list[dict] | None = None) -> dict:
     """Run every step through sonar's ``main`` and write ``suite.json``. ``power`` is a watch
-    that is already reading; the caller closes it."""
+    that is already reading; the caller closes it. ``machines`` says what each machine is
+    (``machines.describe``)."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     prepared_model = None
@@ -129,6 +130,8 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
              "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "steps": []}
     if metadata is not None:
         index["metadata"] = metadata
+    if machines:
+        index["machines"] = machines
     if power is not None:
         index["power"] = {"test": versions.test("power"), "scope": power.scope, "machines": len(power.samples)}
     for step in suite["steps"]:

@@ -3,7 +3,7 @@ name: engine page
 on:
   push:
     branches: [main]
-    paths: ["site/**", "sonar/site.py", "sonar/trace.py", "sonar/inside.py", "sonar/versions.py", "sonar/page/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "sonar/site.py", "sonar/machines.py", "sonar/trace.py", "sonar/inside.py", "sonar/versions.py", "sonar/page/**", ".github/workflows/pages.yml"]
   schedule:
     - cron: "17 5 * * *"  # a new engine release shows as "newer version out" within a day
   workflow_dispatch:

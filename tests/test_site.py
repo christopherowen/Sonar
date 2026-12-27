@@ -21,7 +21,12 @@ METRICS = {"burst": {"1": [100.0, 99.0, 101.0]}, "decode": {"code": [1.0, 1.0, 1
 
 def engine(name: str, slot: int, version: str = "v2") -> dict:
     return {"id": name, "name": name.title(), "url": "https://example.test/" + name, "releases": "owner/" + name,
-            "slot": slot, "current": {"version": version, "checked": "2026-12-27"}, "evidence": "prompt score", "runs_on": [1, 4]}
+            "slot": slot, "current": {"version": version, "checked": "2026-12-27"},
+            "setups": {shape: "https://example.test/" + shape for shape in ("tp1", "tp4-ring")},
+            "weights": {"text": "published", "source": "https://example.test/w"}, "math": {"text": "compared", "source": "https://example.test/m"}}
+
+
+SPARK = {"model": "NVIDIA DGX Spark", "kernel": "7.0.0-1027-nvidia", "driver": "580.196.07", "page_size": 4096}
 
 
 def record(name: str, version: str = "v2", **changes) -> dict:
@@ -62,12 +67,54 @@ class SiteTest(unittest.TestCase):
     def test_a_result_counts_only_on_its_own_setup(self):
         self.write("lineups/first/alpha.json", record("alpha"))
         on = site.assemble(self.root)["engines"][0]["on"]
-        self.assertEqual({shape: entry["state"] for shape, entry in on.items()}, {
-            "tp1": "unmeasured", "tp2": "unsupported", "tp3-triangle": "unsupported", "tp4-ring": "current",
-            "tp6-switched": "unsupported", "tp8-switched": "unsupported"})
+        self.assertEqual({shape: entry["state"] for shape, entry in on.items()}, {"tp1": "unmeasured", "tp4-ring": "current"})  # and no others
         self.write("lineups/first/lineup.json", json.loads((self.root / "lineups/first/lineup.json").read_text()) | {"shape": "tp5"})
         with self.assertRaisesRegex(site.SiteError, "shape must be one of tp1, tp2"):
             site.assemble(self.root)
+
+    def test_an_engine_is_only_on_setups_it_is_shown_to_run_on(self):
+        self.write("lineups/first/alpha.json", record("alpha"))
+        for change, message in (({"setups": {"tp1": "https://example.test/tp1"}}, "doesn't list tp4-ring"), ({"setups": {"tp5": "https://example.test"}}, "setups are tp1, tp2"),
+                                ({"setups": {"tp4-ring": "yes"}}, "tp4-ring needs a link"), ({"math": {"text": "trust us"}}, "math needs a link")):
+            with self.subTest(message):
+                self.write("engines.json", {"schema": site.ENGINES, "model": {"name": "Model"}, "rules": ["one"], "engines": [engine("alpha", 1) | change]})
+                with self.assertRaisesRegex(site.SiteError, message):
+                    site.assemble(self.root)
+
+    def test_an_older_engine_list_still_reads(self):
+        old = {key: value for key, value in engine("alpha", 1).items() if key not in ("setups", "weights", "math")} | {"runs_on": [1, 4], "evidence": "prompt score"}
+        self.write("engines.json", {"schema": "sonar-site-engines/1", "model": {"name": "Model"}, "rules": ["one"], "engines": [old], "excluded": []})
+        found = site.load_engines(self.root)["engines"][0]
+        self.assertEqual((list(found["setups"]), found["math"]["text"]), (["tp1", "tp4-ring"], "prompt score"))
+
+    def test_versions_of_one_engine_stand_side_by_side(self):
+        self.write("engines.json", {"schema": site.ENGINES, "model": {"name": "Model"}, "rules": ["one"], "engines": [engine("alpha", 1, "v0.20.0"), engine("beta", 2)]})
+        for number, version in enumerate(("v0.9.0", "v0.20.0", "v0.18.0")):
+            self.write(f"lineups/first/alpha-{number}.json", record("alpha", version))
+            self.write(f"traces/alpha-{number}.json", forward_pass("alpha", version=version))
+        self.write("traces/kernels.json", {})
+        data = site.assemble(self.root)
+        ages = lambda items: {item["version"]: item["age"] for item in items}
+        self.assertEqual(ages(data["lineups"][0]["records"]), {"v0.20.0": 0, "v0.18.0": 1, "v0.9.0": 2})  # not in the order of their letters
+        self.assertEqual(ages(data["traces"]), ages(data["lineups"][0]["records"]))
+        self.assertEqual([(result["version"], result["state"]) for result in data["engines"][0]["on"]["tp4-ring"]["results"]],
+                         [("v0.20.0", "current"), ("v0.18.0", "behind"), ("v0.9.0", "behind")])
+        self.write("lineups/first/again.json", record("alpha", "0.18.0"))
+        with self.assertRaisesRegex(site.SiteError, "a second record of alpha 0.18.0|a second record of alpha v0.18.0"):
+            site.assemble(self.root)
+
+    def test_a_record_says_what_the_machines_were(self):
+        self.write("lineups/first/alpha.json", record("alpha"))  # Protocol 5 never recorded them
+        site.assemble(self.root)
+        suite = {"suite": {"name": "s", "sha256": "0"}}
+        for change, message in ((suite, "describes 0 machines on tp4-ring"), (suite | {"machines": [SPARK] * 3}, "describes 3 machines"),
+                                (suite | {"machines": [SPARK] * 3 + [{"model": "x", "kernel": "y"}]}, "machine 4: missing driver")):
+            with self.subTest(message):
+                self.write("lineups/first/alpha.json", record("alpha", **change))
+                with self.assertRaisesRegex(site.SiteError, message):
+                    site.assemble(self.root)
+        self.write("lineups/first/alpha.json", record("alpha", machines=[SPARK] * 4, **suite))
+        self.assertEqual(site.assemble(self.root)["lineups"][0]["records"][0]["machines"][3]["driver"], "580.196.07")
 
     def test_every_metric_belongs_to_one_category(self):
         self.assertEqual(len(site.METRICS), len(set(site.METRICS)))
@@ -80,12 +127,12 @@ class SiteTest(unittest.TestCase):
         public = site.assemble(self.root, extra=self.root.parent / "private")
         self.assertEqual(([t["engine"] for t in public["traces"]], public["held"]), (["alpha"], ["beta"]))
         self.assertNotIn("candidate-secret", site.render(public))
-        self.assertEqual(site.render(public).count("</script>"), 2)
+        self.assertEqual(site.render(public).count("</script>"), 3)
         inside = json.loads(gzip.decompress(base64.b64decode(public["traces"][0]["kernels"])))
         self.assertEqual((public["traces"][0]["kind"], len(inside["sparks"]), inside["names"][0]), ("write-1", 4, ["experts", "experts"]))
         for bad, message in ((forward_pass("delta"), "not in engines.json"), (forward_pass("beta", test="trace/0"), "cut it again"),
                              (forward_pass("beta", kernels_sha256="0"), "older traces/kernels.json"), (forward_pass("beta", sparks=3), "3 Sparks recorded on tp4-ring"),
-                             (forward_pass("alpha"), "a second write-1 pass of alpha"), (forward_pass("beta", released=None), "released"),
+                             (forward_pass("alpha"), "a second write-1 pass of alpha v2"), (forward_pass("beta", released=None), "released"),
                              (forward_pass("beta", names=[["experts", "experts"]]), "an event has no name")):
             with self.subTest(message):
                 self.write("traces/other.json", bad)
@@ -164,7 +211,7 @@ class SiteTest(unittest.TestCase):
         self.write("lineups/first/alpha.json", record("alpha", "</script><b>x"))
         page = site.render(site.assemble(self.root))
         self.assertNotIn("</script><b>", page)
-        self.assertEqual(page.count("</script>"), 2)
+        self.assertEqual(page.count("</script>"), 3)
 
     def test_versions_come_from_releases(self):
         latest = lambda repository: {"tag_name": "v3" if repository.endswith("alpha") else "v2",
@@ -211,7 +258,7 @@ class SiteTest(unittest.TestCase):
 
         folder = self.root.parent / "start"
         steps = [step("c8", 0, 0, concurrency=8), step("c16", 20, 20, concurrency=16), step("busy", 25, 25, mode="poisson", rate=1)]
-        made = lambda: self.write("suite.json", {"schema": "sonar-suite/1", "suite_sha256": "0", "started_utc": "2026-12-27T09:00:00+00:00", "suite": {"name": "s", "steps": steps}, "steps": steps}, root=folder) or \
+        made = lambda: self.write("suite.json", {"schema": "sonar-suite/1", "suite_sha256": "0", "started_utc": "2026-12-27T09:00:00+00:00", "machines": [SPARK], "suite": {"name": "s", "steps": steps}, "steps": steps}, root=folder) or \
             site.import_suite([folder], engine="alpha", version="v2", seats=8, released=True, missing={key: "not run" for key in site.METRICS if key not in given})
         given = ("steady", "mixed")
         entry = made()
@@ -231,7 +278,7 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(cli.main(["site", "build", "--root", str(REPOSITORY / "site"), "--out", str(out)]), 0)
         page = out.read_text(encoding="utf-8")
         self.assertNotIn("SONAR:", page)
-        self.assertIsNone(re.search(r"""(?:src|href)=["'](?!https://)""", page))  # one file, nothing beside it
+        self.assertIsNone(re.search(r"""(?:src|href)=["'](?!https://|#|data:)""", page))  # one file, nothing beside it
 
 
 if __name__ == "__main__":

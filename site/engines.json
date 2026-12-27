@@ -1,5 +1,5 @@
 {
-  "schema": "sonar-site-engines/1",
+  "schema": "sonar-site-engines/2",
   "model": {
     "name": "DeepSeek-V4.1-Flash-1214",
     "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
@@ -9,7 +9,9 @@
     "Weights: the values DeepSeek published. Repacking them is fine when every value comes back exactly.",
     "Arithmetic: the operations of DeepSeek’s own inference code, at the precision it uses. No skipped experts and no lower-precision shortcuts, in reading or in writing.",
     "Memory of the conversation (KV cache): kept at the model’s own precision.",
-    "Speculative drafts are allowed, because the full model checks every drafted token."
+    "Speculative drafts: allowed, because the full model checks every drafted token.",
+    "Proof: the engine’s own code, tests or documents have to show it, or an independent review. An engine that also has a faster, approximate mode is listed for its exact mode only.",
+    "Setups: an engine is listed on a setup only when its own code or documents say that version runs there."
   ],
   "engines": [
     {
@@ -24,19 +26,26 @@
         "url": "https://github.com/christopherowen/spark-ds41f/releases/tag/spark-ds41f-1214",
         "checked": "2026-12-27"
       },
-      "sparks": "1 to 8",
-      "runs_on": [
-        1,
-        2,
-        3,
-        4,
-        6,
-        8
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Model's own layout",
-      "evidence": "Kernels compared with DeepSeek’s inference code; prompt score",
-      "waiting": {"tp4-ring": "Only a pre-release build has been measured. Its numbers wait for the release."}
+      "reviewed": "spark-ds41f-1214",
+      "setups": {
+        "tp1": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L70",
+        "tp2": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L71",
+        "tp3-triangle": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L73",
+        "tp4-ring": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L74",
+        "tp6-switched": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L76",
+        "tp8-switched": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L76"
+      },
+      "weights": {
+        "text": "Reads DeepSeek’s files as published",
+        "source": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/README.md#L11"
+      },
+      "math": {
+        "text": "Its GPU code is tested against DeepSeek’s reference math before each release",
+        "source": "https://github.com/christopherowen/spark-ds41f/blob/585cf27ce4ceaa7bc083a3b6899d7c99daf05406/docs/testing.md#L12"
+      },
+      "waiting": {
+        "tp4-ring": "Only a pre-release build has been measured. Its numbers wait for the release."
+      }
     },
     {
       "id": "ds41-fast",
@@ -45,21 +54,26 @@
       "url": "https://github.com/knapcio/ds41-fast",
       "releases": "knapcio/ds41-fast",
       "current": {
-        "version": "v0.19.0",
-        "published": "2026-12-25",
-        "url": "https://github.com/knapcio/ds41-fast/releases/tag/v0.19.0",
+        "version": "v0.20.0",
+        "published": "2026-12-27",
+        "url": "https://github.com/knapcio/ds41-fast/releases/tag/v0.20.0",
         "checked": "2026-12-27"
       },
-      "sparks": "1 to 4",
-      "runs_on": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Model's own layout",
-      "evidence": "Layer test against DeepSeek’s code; prompt score. Its authors list one difference: index scores are ranked in FP32, not BF16"
+      "reviewed": "v0.20.0",
+      "setups": {
+        "tp1": "https://github.com/knapcio/ds41-fast/blob/879343fe2e0631b046ed9e75b338313392614e40/docs/tp1.md",
+        "tp2": "https://github.com/knapcio/ds41-fast/blob/879343fe2e0631b046ed9e75b338313392614e40/docs/tp2.md",
+        "tp3-triangle": "https://github.com/knapcio/ds41-fast/blob/879343fe2e0631b046ed9e75b338313392614e40/docs/tp3.md",
+        "tp4-ring": "https://github.com/knapcio/ds41-fast/blob/879343fe2e0631b046ed9e75b338313392614e40/docs/switchless-ring.md"
+      },
+      "weights": {
+        "text": "Repacked, with every value kept",
+        "source": "https://github.com/knapcio/ds41-fast/blob/879343fe2e0631b046ed9e75b338313392614e40/docs/quality.md"
+      },
+      "math": {
+        "text": "Compared with DeepSeek’s model.py. Its authors list one difference: index scores are ranked in FP32, not BF16",
+        "source": "https://github.com/knapcio/ds41-fast/blob/879343fe2e0631b046ed9e75b338313392614e40/docs/quality.md#L58"
+      }
     },
     {
       "id": "sparkseek",
@@ -73,14 +87,19 @@
         "url": "https://github.com/Enntity/sparkseek/releases/tag/v0.7.1",
         "checked": "2026-12-27"
       },
-      "sparks": "3 or 4",
-      "runs_on": [
-        3,
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Model's own layout",
-      "evidence": "Prompt score; reviewed on SparkModelBench"
+      "reviewed": "v0.7.1",
+      "setups": {
+        "tp3-triangle": "https://github.com/Enntity/sparkseek/blob/855c905c7dcf709aae646a57de9db13cd346b696/README.md#L102",
+        "tp4-ring": "https://github.com/Enntity/sparkseek/blob/855c905c7dcf709aae646a57de9db13cd346b696/README.md#L100"
+      },
+      "weights": {
+        "text": "Published weights, no lossy settings",
+        "source": "https://github.com/Enntity/sparkseek/blob/855c905c7dcf709aae646a57de9db13cd346b696/README.md#L54"
+      },
+      "math": {
+        "text": "Listed as unchanged on SparkModelBench",
+        "source": "https://github.com/Enntity/sparkmodelbench/tree/ced1dfe93974a428209b04a86939233054103db5/leaderboard/runs/deepseek-v41-flash-1214-sparkseek-v070-tp4"
+      }
     },
     {
       "id": "miaai",
@@ -90,17 +109,24 @@
       "current": {
         "version": "v1.9.1",
         "published": "2026-12-24",
-        "url": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/commit/42bba0ee5",
+        "url": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/commit/42bba0ee57a47bd974f962eb9af20098bd58645b",
         "checked": "2026-12-27"
       },
-      "sparks": "3 or 4",
-      "runs_on": [
-        3,
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Model's own layout",
-      "evidence": "Its default settings (OEA off); no prompt score, because this version has no route for it"
+      "mode": "with its default settings (OEA off)",
+      "reviewed": "v1.9.1",
+      "setups": {
+        "tp3-triangle": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/blob/42bba0ee57a47bd974f962eb9af20098bd58645b/start-tp3.sh#L2-L3",
+        "tp4-ring": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/blob/42bba0ee57a47bd974f962eb9af20098bd58645b/start-switchless.sh",
+        "tp8-switched": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/blob/42bba0ee57a47bd974f962eb9af20098bd58645b/start-tp8.sh#L2"
+      },
+      "weights": {
+        "text": "Published FP8 and FP4 values",
+        "source": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/blob/42bba0ee57a47bd974f962eb9af20098bd58645b/README.md#L14"
+      },
+      "math": {
+        "text": "Lossless by default. Listed as unchanged on SparkModelBench at an earlier version",
+        "source": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/blob/42bba0ee57a47bd974f962eb9af20098bd58645b/README.md#L28"
+      }
     },
     {
       "id": "aldrise",
@@ -114,14 +140,20 @@
         "url": "https://github.com/Aldrise/aldrise-dsv41-spark/releases/tag/v2.0.1",
         "checked": "2026-12-27"
       },
-      "sparks": "3 or 4",
-      "runs_on": [
-        3,
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Model's own layout",
-      "evidence": "Its strict native preset; prompt score"
+      "mode": "with its strict native default",
+      "reviewed": "v2.0.1",
+      "setups": {
+        "tp3-triangle": "https://github.com/Aldrise/aldrise-dsv41-spark/blob/5203660d0121ad774380d0069ec5c65461c00ca9/scripts/aldrise_cluster.sh#L2-L4",
+        "tp4-ring": "https://github.com/Aldrise/aldrise-dsv41-spark/blob/5203660d0121ad774380d0069ec5c65461c00ca9/README.md#L7"
+      },
+      "weights": {
+        "text": "Unmodified weights",
+        "source": "https://github.com/Aldrise/aldrise-dsv41-spark/blob/5203660d0121ad774380d0069ec5c65461c00ca9/README.md#L9"
+      },
+      "math": {
+        "text": "No FP4 shortcuts by default. Listed as unchanged on SparkModelBench",
+        "source": "https://github.com/Enntity/sparkmodelbench/tree/ced1dfe93974a428209b04a86939233054103db5/leaderboard/runs/deepseek-v41-flash-1214-aldrise-v201-tp4"
+      }
     },
     {
       "id": "flare",
@@ -135,14 +167,19 @@
         "url": "https://github.com/NVIDIA/hyperflare-inference/releases/tag/v0.7.11",
         "checked": "2026-12-27"
       },
-      "sparks": "3 or 4",
-      "runs_on": [
-        3,
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values, repacked",
-      "kv": "Model's own layout",
-      "evidence": "Reviewed on SparkModelBench at v0.7.5"
+      "reviewed": "v0.7.11",
+      "setups": {
+        "tp3-triangle": "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE",
+        "tp4-ring": "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE"
+      },
+      "weights": {
+        "text": "Ready-made packages built from the published weights",
+        "source": "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE"
+      },
+      "math": {
+        "text": "Listed as unchanged on SparkModelBench at v0.7.5",
+        "source": "https://github.com/Enntity/sparkmodelbench/tree/ced1dfe93974a428209b04a86939233054103db5/leaderboard/runs/deepseek-v41-flash-1214-flare-v075-tp4"
+      }
     },
     {
       "id": "dgpp",
@@ -156,14 +193,19 @@
         "url": "https://github.com/HawkBearPig/dgpp/releases/tag/v0.4.17",
         "checked": "2026-12-27"
       },
-      "sparks": "4",
-      "runs_on": [
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Not checked yet",
-      "evidence": "Its model card; not checked by us yet",
-      "waiting": {"tp4-ring": "Its first release for Sparks in a ring without a switch came out on 27 December."}
+      "mode": "with the FP4/FP8 model, not its EXL3 one",
+      "reviewed": "v0.4.17",
+      "setups": {
+        "tp4-ring": "https://github.com/HawkBearPig/dgpp/blob/2e126d0abc913798b616fdffcfdf08b4a4086db9/CHANGELOG.md#L17"
+      },
+      "weights": {
+        "text": "Loads DeepSeek’s own files at their published precision",
+        "source": "https://github.com/HawkBearPig/dgpp/blob/2e126d0abc913798b616fdffcfdf08b4a4086db9/docs/model_cards/DeepSeek-V4.1-Flash-1214.md#L3-L8"
+      },
+      "math": {
+        "text": "Its tests compare it with DeepSeek’s Python code",
+        "source": "https://github.com/HawkBearPig/dgpp/blob/2e126d0abc913798b616fdffcfdf08b4a4086db9/tests/cuda/dsv41_forward_test.cpp"
+      }
     },
     {
       "id": "pico",
@@ -177,27 +219,121 @@
         "url": "https://github.com/bonellisystems/DeepSeek-V4.1-1214-Flash-Pico-4x-DGX-Spark/releases/tag/wave5",
         "checked": "2026-12-27"
       },
-      "sparks": "4",
-      "runs_on": [
-        4
-      ],
-      "weights": "Published FP8 and MXFP4 values",
-      "kv": "Model's own layout",
-      "evidence": "Pure FP8 mode only; reviewed on SparkModelBench"
-    }
-  ],
-  "excluded": [
-    {
-      "name": "TensorFold",
-      "reason": "Serves the 1214 weights only behind a preview switch, until its arithmetic check is finished."
+      "mode": "in its pure FP8 mode, not its speed mode",
+      "reviewed": "wave5",
+      "setups": {
+        "tp4-ring": "https://github.com/bonellisystems/DeepSeek-V4.1-1214-Flash-Pico-4x-DGX-Spark/blob/23b6b67561777e5cbc6157819adb6983633acac7/README.md#L43"
+      },
+      "weights": {
+        "text": "Published weights",
+        "source": "https://github.com/bonellisystems/DeepSeek-V4.1-1214-Flash-Pico-4x-DGX-Spark/blob/23b6b67561777e5cbc6157819adb6983633acac7/README.md#L8"
+      },
+      "math": {
+        "text": "All six experts and no FP4 shortcuts. Listed as unchanged on SparkModelBench",
+        "source": "https://github.com/Enntity/sparkmodelbench/tree/ced1dfe93974a428209b04a86939233054103db5/leaderboard/runs/deepseek-v41-flash-1214-bonellisystems-w6-pure-fp8-hq-tp4"
+      }
     },
     {
+      "id": "naizi",
+      "name": "NaiZi",
+      "slot": 13,
+      "url": "https://github.com/ZackO2o/NaiZi",
+      "releases": "ZackO2o/NaiZi",
+      "current": {
+        "version": "v1.3.0",
+        "published": "2026-12-27",
+        "url": "https://github.com/ZackO2o/NaiZi/releases/tag/v1.3.0",
+        "checked": "2026-12-27"
+      },
+      "mode": "with --strict, which is not its default",
+      "reviewed": "v1.3.0",
+      "setups": {
+        "tp4-ring": "https://github.com/ZackO2o/NaiZi/blob/aa4d152b5cfde97b7c7924d61cce02231f7725e5/README.md#L95"
+      },
+      "weights": {
+        "text": "Unmodified weights",
+        "source": "https://github.com/Enntity/sparkmodelbench/tree/ced1dfe93974a428209b04a86939233054103db5/leaderboard/runs/deepseek-v41-flash-1214-naizi-v130-strict-tp4"
+      },
+      "math": {
+        "text": "Its strict mode follows DeepSeek’s arithmetic. Listed as unchanged on SparkModelBench",
+        "source": "https://github.com/ZackO2o/NaiZi/releases/tag/v1.3.0"
+      }
+    },
+    {
+      "id": "spark-engine",
+      "name": "spark-engine",
+      "slot": 15,
+      "url": "https://github.com/fly9i/spark-engine",
+      "releases": "fly9i/spark-engine",
+      "current": {
+        "version": "v0.4.5",
+        "published": "2026-12-27",
+        "url": "https://github.com/fly9i/spark-engine/releases/tag/v0.4.5",
+        "checked": "2026-12-27"
+      },
+      "reviewed": "v0.4.5",
+      "setups": {
+        "tp2": "https://github.com/fly9i/spark-engine/blob/87873707eaa1499b28ac139c473c9a7e07e5d871/docs/ds41.md#L3",
+        "tp3-triangle": "https://github.com/fly9i/spark-engine/blob/87873707eaa1499b28ac139c473c9a7e07e5d871/docs/ds41.md#L3"
+      },
+      "weights": {
+        "text": "DeepSeek’s files, unchanged",
+        "source": "https://github.com/fly9i/spark-engine/blob/87873707eaa1499b28ac139c473c9a7e07e5d871/docs/ds41.md#L33"
+      },
+      "math": {
+        "text": "Compared with DeepSeek’s model.py: about as close as two exact versions are to each other",
+        "source": "https://github.com/fly9i/spark-engine/blob/87873707eaa1499b28ac139c473c9a7e07e5d871/docs/ds41.md#L42-L44"
+      }
+    },
+    {
+      "id": "stblarge",
+      "name": "STBLarge",
+      "slot": 16,
+      "url": "https://github.com/joyzhang14-14/STBLarge",
+      "current": {
+        "version": "main, 26 December",
+        "published": "2026-12-26",
+        "url": "https://github.com/joyzhang14-14/STBLarge/commit/b0b88555d7108f28fd7423ba18c8f1d1837f1b8f",
+        "checked": "2026-12-27"
+      },
+      "mode": "with its exact prefill, which is its default",
+      "reviewed": "main, 26 December",
+      "setups": {
+        "tp1": "https://github.com/joyzhang14-14/STBLarge/blob/b0b88555d7108f28fd7423ba18c8f1d1837f1b8f/README.md#L116",
+        "tp2": "https://github.com/joyzhang14-14/STBLarge/blob/b0b88555d7108f28fd7423ba18c8f1d1837f1b8f/docs/cluster/README.md"
+      },
+      "weights": {
+        "text": "Repacked to the exact bits of the published weights",
+        "source": "https://github.com/joyzhang14-14/STBLarge/blob/b0b88555d7108f28fd7423ba18c8f1d1837f1b8f/README.md#L275"
+      },
+      "math": {
+        "text": "Compared with DeepSeek’s code, position by position",
+        "source": "https://github.com/joyzhang14-14/STBLarge/blob/b0b88555d7108f28fd7423ba18c8f1d1837f1b8f/README.md#L95"
+      }
+    },
+    {
+      "id": "flux",
       "name": "Flux Engine",
-      "reason": "Reads the 1214 weights on its main branch, but no release has it yet."
-    },
-    {
-      "name": "Quantized or shortcut builds",
-      "reason": "ALDRISE Quant, ArcFlash, BeastLlama, Pico’s speed mode and others change the weights or the arithmetic, so their speed is not comparable here."
+      "slot": 11,
+      "url": "https://github.com/TheApathy/flux-engine",
+      "current": {
+        "version": "main, not released yet",
+        "published": "2026-12-27",
+        "url": "https://github.com/TheApathy/flux-engine/commit/44cec7f8e58e5b377b4b562efec7c60f1bc236e4",
+        "checked": "2026-12-27"
+      },
+      "reviewed": "main, not released yet",
+      "setups": {
+        "tp1": "https://github.com/TheApathy/flux-engine/blob/44cec7f8e58e5b377b4b562efec7c60f1bc236e4/docs/compatibility/model-matrix.yaml#L778-L781"
+      },
+      "weights": {
+        "text": "Reads DeepSeek’s files as published",
+        "source": "https://github.com/TheApathy/flux-engine/blob/44cec7f8e58e5b377b4b562efec7c60f1bc236e4/docs/compatibility/model-matrix.yaml#L778-L786"
+      },
+      "math": {
+        "text": "Its GPU code is tested against an FP64 version of the math",
+        "source": "https://github.com/TheApathy/flux-engine/blob/44cec7f8e58e5b377b4b562efec7c60f1bc236e4/docs/compatibility/model-matrix.yaml#L804-L805"
+      }
     }
   ]
 }

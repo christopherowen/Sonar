@@ -1,53 +1,148 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sonar: DeepSeek engines on DGX Spark</title>
-<meta name="description" content="Engines that serve DeepSeek's published weights with DeepSeek's own arithmetic, measured on the same DGX Sparks.">
+<meta name="description" content="Engines that serve DeepSeek's published weights with DeepSeek's own arithmetic, side by side on one to eight DGX Sparks.">
+<meta property="og:title" content="Sonar: DeepSeek engines on DGX Spark">
+<meta property="og:description" content="Same weights. Same math. Which engine?">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0f0d0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c98f58' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='5' cy='19' r='2' fill='%23c98f58'/%3E%3Cpath d='M5 12.500A6.500 6.500 0 0 1 11.500 19M5 7.500A11.500 11.500 0 0 1 16.500 19M5 2.500A16.500 16.500 0 0 1 21.500 19'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>
+(() => {
+  let theme = null;
+  try { theme = localStorage.getItem("sonar-theme"); } catch { /* storage may be off */ }
+  document.documentElement.dataset.theme = ["light", "dark"].includes(theme) ? theme : matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+})();
+</script>
 <style>/*SONAR:STYLE*/</style>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <p class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="19" r="2.2" fill="currentColor"/><path d="M5 12.5A6.500 6.500 0 0 1 11.500 19M5 7.500A11.500 11.500 0 0 1 16.500 19M5 2.500A16.500 16.500 0 0 1 21.500 19" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>Sonar</p>
-    <h1 id="title"></h1>
-    <p class="lede">Engines that serve DeepSeek’s published weights with DeepSeek’s own arithmetic, measured on the same machines.</p>
-    <p class="banner" id="private" hidden>Private preview. It shows a pre-release build, so please don’t publish or share it.</p>
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="Sonar, top of the page">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="5" cy="19" r="2.200" fill="currentColor"/><path d="M5 12.500A6.500 6.500 0 0 1 11.500 19M5 7.500A11.500 11.500 0 0 1 16.500 19M5 2.500A16.500 16.500 0 0 1 21.500 19" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round"/></svg>
+      <span class="wordmark">sonar</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a class="hide-m" href="#engines-part">Engines</a>
+      <a class="hide-m" href="#results">Results</a>
+      <a class="hide-m" href="#passes-part">Inside a pass</a>
+      <a class="hide-m" href="#rules-part">Rules</a>
+      <a class="btn small" href="https://github.com/christopherowen/Sonar" rel="noopener">GitHub&nbsp;↗</a>
+      <button class="icon-btn" id="theme" type="button" aria-label="Switch between light and dark">
+        <svg class="sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+        <svg class="moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg>
+      </button>
+    </nav>
   </div>
 </header>
-<main class="wrap">
-  <nav class="shapes" id="shapes" aria-label="Number of Sparks and cabling"></nav>
-  <section aria-labelledby="engines-h">
-    <h2 id="engines-h">Engines and versions</h2>
-    <p id="engines-sub"></p>
-    <div class="scroll" id="engines"></div>
+
+<main id="top">
+  <section class="hero">
+    <svg class="hero-wires" viewBox="0 0 1440 700" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-20 520 C 300 420, 520 640, 860 470 S 1300 250, 1470 330"/>
+      <path d="M-20 120 C 260 220, 600 40, 900 150 S 1280 420, 1470 180"/>
+    </svg>
+    <div class="wrap hero-grid">
+      <div>
+        <div class="eyebrow"><span class="dot"></span><span id="model"></span><span>·</span><span>DGX Spark</span></div>
+        <h1>Same weights.<br>Same math.<br><em>Which engine?</em></h1>
+        <p class="lede">Engines that serve <strong>DeepSeek’s published weights</strong> with <strong>DeepSeek’s own arithmetic</strong>, side by side. Choose how many Sparks you have, and you only see the engines that run on them.</p>
+        <div class="cta">
+          <a class="btn primary" href="#results">See the results <span aria-hidden="true">↓</span></a>
+          <a class="btn" href="https://github.com/christopherowen/Sonar/blob/main/docs/methodology.md" rel="noopener">How the tests work <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="banner" id="private" hidden>Private preview. It shows a pre-release build, so please don’t publish or share it.</p>
+      </div>
+      <div class="fabric" aria-label="Choose your setup">
+        <div class="fabric-top">
+          <div class="seg" id="fabric" role="group" aria-label="Cabling"></div>
+          <div class="chips" id="sparks" role="group" aria-label="Number of Sparks"></div>
+        </div>
+        <svg id="fabric-svg" viewBox="0 0 440 400" role="img" aria-labelledby="fabric-how"></svg>
+        <div class="fabric-cap"><span class="name" id="fabric-name"></span><span class="how" id="fabric-how"></span></div>
+      </div>
+    </div>
   </section>
-  <section aria-labelledby="results-h">
-    <h2 id="results-h">Results</h2>
-    <p id="lineup-sub"></p>
-    <div class="controls" id="controls"></div>
-    <div id="charts"></div>
+
+  <section class="live" aria-label="This setup at a glance">
+    <div class="wrap">
+      <div class="live-box">
+        <div class="live-head"><span class="beat"><i></i><span id="live-name"></span></span><span id="live-src"></span></div>
+        <div class="tiles build" id="tiles"></div>
+        <div class="tiles" id="machine-tiles"></div>
+        <p class="live-none" id="machine-none">Which Spark models, kernel and NVIDIA driver these ran on was not recorded. Sonar saves them with every new run.</p>
+      </div>
+    </div>
   </section>
-  <section aria-labelledby="passes-h">
-    <h2 id="passes-h">Inside one forward pass</h2>
-    <p id="passes-sub"></p>
-    <div class="controls" id="passes-controls"></div>
-    <div id="passes"></div>
+
+  <section class="ch" id="engines-part" aria-labelledby="engines-h">
+    <div class="wrap">
+      <div class="ch-head">
+        <div class="ch-no"><b>01</b> · Engines</div>
+        <div><h2 id="engines-h">Who runs <em>here.</em></h2><p id="engines-sub"></p></div>
+      </div>
+      <nav class="shapes" id="shapes" aria-label="Setup"></nav>
+      <div class="scroll stack" id="engines"></div>
+    </div>
   </section>
-  <section aria-labelledby="rules-h">
-    <h2 id="rules-h">What counts as the same model</h2>
-    <ul id="rules"></ul>
-    <h3>Left out</h3>
-    <dl id="excluded"></dl>
+
+  <section class="ch" id="results" aria-labelledby="results-h">
+    <div class="wrap">
+      <div class="ch-head">
+        <div class="ch-no"><b>02</b> · Results</div>
+        <div><h2 id="results-h">Measured on the <em>same Sparks.</em></h2><p id="lineup-sub"></p></div>
+      </div>
+      <div class="controls" id="controls"></div>
+      <div id="charts"></div>
+    </div>
   </section>
-  <section aria-labelledby="notes-h" id="notes-part">
-    <h2 id="notes-h">Before you compare</h2>
-    <ul id="notes"></ul>
-    <details id="tests"></details>
+
+  <section class="ch" id="passes-part" aria-labelledby="passes-h">
+    <div class="wrap">
+      <div class="ch-head">
+        <div class="ch-no"><b>03</b> · Inside</div>
+        <div><h2 id="passes-h">Inside one <em>forward pass.</em></h2><p id="passes-sub"></p></div>
+      </div>
+      <div class="controls" id="passes-controls"></div>
+      <div id="passes"></div>
+    </div>
+  </section>
+
+  <section class="ch" id="rules-part" aria-labelledby="rules-h">
+    <div class="wrap">
+      <div class="ch-head">
+        <div class="ch-no"><b>04</b> · Rules</div>
+        <div><h2 id="rules-h">What counts as the <em>same model.</em></h2><p>An engine is listed only when it meets all of these.</p></div>
+      </div>
+      <ol class="gates" id="rules"></ol>
+    </div>
+  </section>
+
+  <section class="ch" id="notes-part" aria-labelledby="notes-h">
+    <div class="wrap">
+      <div class="ch-head">
+        <div class="ch-no"><b>05</b> · Fine print</div>
+        <div><h2 id="notes-h">Before you <em>compare.</em></h2></div>
+      </div>
+      <ol class="gates" id="notes"></ol>
+      <details id="tests" class="fine"></details>
+    </div>
   </section>
 </main>
-<footer class="wrap" id="foot"></footer>
+<footer>
+  <div class="wrap">
+    <span class="wordmark">sonar</span>
+    <p class="big">Same weights. Same math. <em>Measured the same way.</em></p>
+    <div class="colophon" id="foot"></div>
+  </div>
+</footer>
 <div id="tip" role="status" hidden></div>
 <script>window.SONAR = /*SONAR:DATA*/;</script>
 <script>/*SONAR:SCRIPT*/</script>

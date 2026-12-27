@@ -52,7 +52,7 @@ floor. The methods follow MLPerf Inference's server scenario, GuideLLM and AIPer
 | `computer` | Finding buttons on drawn screens, and working through forms from screenshots. |
 | `check` | A check written for one model, from a file of its own, so Sonar knows nothing about any model. |
 | `trace` | What every machine's GPU runs during one forward pass, on one clock. |
-| `suite` | A fixed, named set of the above (data, with a SHA-256), into one directory; `--metadata` records the caller's identity for the run, `--power-node` the energy and heat of every step. |
+| `suite` | A fixed, named set of the above (data, with a SHA-256), into one directory; `--metadata` records the caller's identity for the run, `--node` each machine's model, kernel and driver, `--power-node` those and the energy and heat of every step. |
 | `compare` | Two results, or two suite runs step by step: Welch intervals, exact paired intervals, tolerances for metrics without one. |
 | `table` | The verdict: candidate, reference, candidate again. Headline rows judged against the candidate's own repeat and a recorded A/A floor. |
 | `spread` | Boot-to-boot spread of engine grids, one grid a boot. |
@@ -134,20 +134,24 @@ example, goes in `--extra-body` (or the matrix's `--reasoning-off`).
 engines that serve DeepSeek's published weights with DeepSeek's own arithmetic. Its data is in
 `site/`:
 
-- `engines.json`: the engines that qualify, how that was checked, and each current version.
+- `engines.json`: the engines that qualify, their current versions, and a link to the code or
+  document that shows each claim: the weights, the math and every setup it is listed on (`setups`).
   `python3 -m sonar site versions` refreshes the versions from GitHub releases. An engine that
   publishes no releases (no `releases` key) is updated by hand.
-- `lineups/ID/lineup.json` and `lineups/ID/ENGINE.json`: one session's conditions, and what each
-  engine measured in it. A chart draws one line-up only, so its points share the hardware, the
-  client and the prompts.
+- `lineups/ID/lineup.json` and one JSON file for each engine beside it: one session's conditions,
+  and what each engine measured in it. A chart draws one line-up only, so its points share the
+  hardware, the client and the prompts. A line-up may hold several versions of one engine, each in
+  its own file (`ENGINE.json`, `ENGINE@VERSION.json`). They share the engine's colour, and the page
+  shows the newest until the reader turns on the others.
 - `checks/`: checks that fit one model only, such as DeepSeek's start-token noise. Each has its
   own `VERSION`.
 - `traces/`: one forward pass of an engine on every Spark, and `kernels.json`, which sorts each
   engine's kernels into kinds of work.
 
 The page keeps six setups apart: TP1, TP2, TP3-triangle, TP4-ring, TP6-switched and TP8-switched
-(`shape` in a line-up; `runs_on` in `engines.json` says how many Sparks an engine supports). Each
-has the same categories, and each category opens with the question its tests answer:
+(`shape` in a line-up). An engine appears only on the setups under its `setups`, and a record for
+any other is refused. Each setup has the same categories, and each category opens with the question
+its tests answer:
 
 | Category | Question | Tests |
 | --- | --- | --- |
@@ -169,7 +173,10 @@ To measure an engine, start it twice and run `site/suite.json` on each start. Ev
 asked for all of it; one without tools, pictures or log-probabilities gets a reason instead of a
 figure. Expect about two hours each on four DGX Sparks: an hour is fixed, and half an hour goes
 into reading 8 million tokens for `returning`. An engine that reads 1,000 tokens a second, as one
-Spark may, needs about five. Then make one record from both:
+Spark may, needs about five. Name every Spark with `--power-node`, or with `--node` to leave power
+out: the suite then records each one's model, kernel, NVIDIA driver, DGX OS and firmware, which the
+page shows beside the results. `site import` needs them, and refuses two starts that differ. Then
+make one record from both:
 
 ```sh
 python3 -m sonar suite http://127.0.0.1:8000 --suite site/suite.json --out runs/one \
@@ -226,7 +233,7 @@ Results are JSON (`.gz` to compress): `sonar-run/1`, `sonar-engine/1`, `sonar-mo
 `sonar-prefill/1`, `sonar-stall/1`, `sonar-returning/1`, `sonar-rewrite/1`, `sonar-repeatability/1`,
 `sonar-api/1`, `sonar-score/1`, `sonar-recall/1`, `sonar-sessions/1`, `sonar-agents/1`,
 `sonar-computer/1`, `sonar-check/1`, `sonar-trace/1` and `sonar-suite/1`; the engine page's data is
-`sonar-site-engines/1`, `sonar-site-lineup/1` and `sonar-site-record/1`; a kept recording is
+`sonar-site-engines/2`, `sonar-site-lineup/1` and `sonar-site-record/1`; a kept recording is
 `sonar-recording/1`. Each result also names the Sonar that wrote it (`tool`) and the version of the
 test (`test`, such as `agents/1`): `compare` refuses results of different versions
 ([why both](docs/methodology.md#records-and-compatibility)). A caller whose records name

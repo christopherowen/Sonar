@@ -5,8 +5,16 @@
   const $ = (id) => document.getElementById(id);
   const engines = [...data.engines].sort((a, b) => a.slot - b.slot);
   const byId = new Map(engines.map((e) => [e.id, e]));
-  const colour = (id) => `var(--s${byId.get(id).slot})`;
-  const off = new Set();
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // An engine keeps its colour everywhere; past eight, the colours come back with a diamond for a dot.
+  const colour = (id) => `var(--s${(byId.get(id).slot - 1) % 8 + 1})`;
+  const diamond = (id) => byId.get(id).slot > 8;
+  // Versions of one engine share its colour. The newest has a full line and a full mark; older ones are broken and hollow.
+  const DASH = [null, "7 5", "2 5"], dash = (item) => DASH[Math.min(item.age, DASH.length - 1)];
+  const key = (item) => `${item.engine}@${item.version}`;
+  const hidden = { results: new Set(), passes: new Set() };  // older versions wait to be asked for
+  for (const record of data.lineups.flatMap((l) => l.records)) if (record.age) hidden.results.add(key(record));
+  for (const trace of data.traces) if (trace.age) hidden.passes.add(key(trace));
   const wanted = location.hash.slice(1);
   let shape = (data.shapes.find((s) => s.id === wanted) || data.shapes.find((s) => s.id === (data.lineups[0] || {}).shape) || data.shapes[0]).id;
   const sessions = () => data.lineups.filter((l) => l.shape === shape);
@@ -30,40 +38,46 @@
     { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const number = (value, digits = 0) => value.toLocaleString("en-US",
     { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const swatch = (id) => el("span", { class: "key", style: `background:${colour(id)}`, "aria-hidden": "true" });
+  const dot = (item, x, y, size = 4) => {
+    const paint = { fill: item.age ? "var(--surface)" : colour(item.engine), stroke: item.age ? colour(item.engine) : "var(--surface)", "stroke-width": 2 };
+    return diamond(item.engine) ? el("svg:path", { d: `M${x} ${y - size - 1.500}l${size + 1.500} ${size + 1.500}l${-size - 1.500} ${size + 1.500}l${-size - 1.500} ${-size - 1.500}z`, ...paint })
+      : el("svg:circle", { cx: x, cy: y, r: size, ...paint });
+  };
+  // The mark an engine's version has on every chart, for legends, buttons and tables.
+  const mark = (item, line = true) => el("svg:svg", { class: "mark", width: line ? 24 : 12, height: 12, viewBox: line ? "0 0 24 12" : "6 0 12 12", "aria-hidden": "true" },
+    line ? el("svg:path", { d: "M0 6H24", stroke: colour(item.engine), "stroke-width": 2, "stroke-dasharray": dash(item) }) : null, dot(item, 12, 6));
 
   const STATES = {
     current: ["Current version", "var(--good)", "M3.5 8.5l3 3 6-7"],
     behind: ["Newer version out", "var(--warning)", "M8 3.500v5.500M8 12.200v.1"],
     unreleased: ["Pre-release build", "var(--ink-2)", "M4 8h8"],
     unmeasured: ["Not measured yet", "var(--ink-2)", "M4 8h8"],
-    unsupported: ["Doesn’t run on this setup", "var(--ink-2)", "M4 8h8"],
   };
-  function state(engine) {
-    const [text, tone, path] = STATES[engine.on[shape].state];
+  function state(name) {
+    const [text, tone, path] = STATES[name];
     const icon = el("svg:svg", { viewBox: "0 0 16 16", width: 16, height: 16, "aria-hidden": "true" },
       el("svg:circle", { cx: 8, cy: 8, r: 7.2, fill: "none", stroke: tone, "stroke-width": 1.6 }),
       el("svg:path", { d: path, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" }));
-    return el("span", { class: "state" }, icon, text);
+    return el("span", { class: "state small" }, icon, text);
   }
 
   function table(head, rows) {
-    const cell = (tag, content, numeric) => {
-      const node = el(tag, { class: numeric ? "n" : null, scope: tag === "th" ? "row" : null });
+    const cell = (tag, content, h) => {
+      const node = el(tag, { class: h.n ? "n" : h.c, scope: tag === "th" ? "row" : null, "data-h": tag === "td" ? h.t : null });
       node.append(...[].concat(content));
       return node;
     };
     return el("table", {},
       el("thead", {}, el("tr", {}, ...head.map((h) => el("th", { scope: "col", class: h.n ? "n" : null, text: h.t })))),
       el("tbody", {}, ...rows.map((row) => el("tr", {},
-        ...row.map((c, i) => cell(i ? "td" : "th", c, head[i].n))))));
+        ...row.map((c, i) => cell(i ? "td" : "th", c, head[i]))))));
   }
 
   // --- tooltip ---------------------------------------------------------------------------
   const tip = $("tip");
   function showTip(title, rows, x, y) {
     tip.replaceChildren(el("p", { text: title }), ...rows.map((r) => el("div", {},
-      el("i", { style: `background:${r.colour}` }), el("b", { text: r.value }), el("span", { text: r.name }),
+      r.mark || el("i", { style: `background:${r.colour}` }), el("b", { text: r.value }), el("span", { text: r.name }),
       r.note ? el("small", { text: r.note }) : null)));
     tip.hidden = false;
     const box = tip.getBoundingClientRect();
@@ -74,15 +88,18 @@
   addEventListener("scroll", hideTip, { passive: true });
 
   // --- what the charts draw ----------------------------------------------------------------
-  const shown = () => lineup.records.filter((r) => !off.has(r.engine))
-    .sort((a, b) => byId.get(a.engine).slot - byId.get(b.engine).slot);
-  const label = (record) => `${byId.get(record.engine).name} ${record.version.replace(/^spark-ds41f-/, "")}`;
+  const inOrder = (items) => [...items].sort((a, b) => byId.get(a.engine).slot - byId.get(b.engine).slot || a.age - b.age);
+  const shown = () => inOrder(lineup.records.filter((r) => !hidden.results.has(key(r))));
+  const version = (item) => item.version.replace(/^spark-ds41f-/, "").replace(/,.*$/, "");
+  const label = (item) => `${byId.get(item.engine).name} ${version(item)}`;
+  // On a chart the name is enough, until two versions of an engine are on it.
+  const named = (item, all) => all.filter((other) => other.engine === item.engine).length > 1 ? label(item) : byId.get(item.engine).name;
   const tokens = (n) => n >= 1e6 ? `${number(n / 1e6)}M` : n >= 1024 ? `${n / 1024}K` : String(n);
   const range = (v, digits) => Array.isArray(v) ? `${number(v[1], digits)} to ${number(v[2], digits)}` : null;
   const mid = (v) => Array.isArray(v) ? v[0] : v;
 
   // Protocol 5 sessions record no setup; their charts keep the fixed descriptions.
-  const names = (rs, value) => rs.map((r) => `${byId.get(r.engine).name} ${value(r)}`).join(", ");
+  const names = (rs, value) => rs.map((r) => `${named(r, rs)} ${value(r)}`).join(", ");
   // panels: [field, title, scale shared with the panels of the same name, unit if not the chart's]
   const CHARTS = [
     { kind: "bars", metric: "agents", title: "Office jobs with tools",
@@ -181,11 +198,13 @@
     for (const r of records) {
       const points = keys.map((k, i) => [i, of(r)[k]]).filter((p) => p[1] !== undefined);
       if (!points.length) continue;
-      svg.append(el("svg:path", { d: points.map(([i, v], n) => `${n ? "L" : "M"}${X(i)} ${Y(mid(v))}`).join(""),
-        fill: "none", stroke: colour(r.engine), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-      for (const [i, v] of points) svg.append(el("svg:circle", { cx: X(i), cy: Y(mid(v)), r: 4, fill: colour(r.engine), stroke: "var(--surface)", "stroke-width": 2 }));
+      const series = el("svg:g", { class: "series", "data-key": key(r) });
+      svg.append(series);
+      series.append(el("svg:path", { d: points.map(([i, v], n) => `${n ? "L" : "M"}${X(i)} ${Y(mid(v))}`).join(""),
+        fill: "none", stroke: colour(r.engine), "stroke-width": 2, "stroke-dasharray": dash(r), "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      for (const [i, v] of points) series.append(dot(r, X(i), Y(mid(v))));
       const [i, v] = points[points.length - 1];
-      ends.push({ x: X(i), y: Y(mid(v)), at: Y(mid(v)), name: byId.get(r.engine).name });
+      ends.push({ x: X(i), y: Y(mid(v)), at: Y(mid(v)), name: named(r, records) });
     }
     if (wide) {
       ends.sort((a, b) => a.y - b.y);
@@ -203,7 +222,7 @@
       cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
       const rows = records.filter((r) => of(r)[keys[i]] !== undefined)
         .sort((a, b) => mid(of(b)[keys[i]]) - mid(of(a)[keys[i]]))
-        .map((r) => ({ colour: colour(r.engine), name: byId.get(r.engine).name,
+        .map((r) => ({ mark: mark(r), name: named(r, records),
           value: number(mid(of(r)[keys[i]]), digits), note: range(of(r)[keys[i]], digits) }));
       const box = svg.getBoundingClientRect();
       showTip(`${spec.x}: ${spec.tick(keys[i])} (${unit})`, rows, clientX ?? box.left + X(i), clientY ?? box.top + h / 2);
@@ -226,19 +245,19 @@
 
   function bars(spec, records, field, title, unit, width) {
     records = records.filter((r) => values(r, spec, field) !== undefined);
-    const rowH = 30, left = 118, right = 52, h = records.length * rowH + 4;
+    const rowH = 30, left = records.some((r) => named(r, records) !== byId.get(r.engine).name) ? 146 : 112, right = 56, h = records.length * rowH + 4;
     const every = together(panels(spec, records), field).flatMap((f) => records.map((r) => values(r, spec, f))).filter((v) => v !== undefined);
     const max = unit === "%" ? 100 : Math.max(...every.map((v) => Array.isArray(v) ? v[2] : v), 1e-9);
     const digits = max < 10 ? 2 : spec.digits;
     const W = (v) => Math.max(v ? 1 : 0, (v / max) * (width - left - right));
     const svg = el("svg:svg", { class: "chart", viewBox: `0 0 ${width} ${h}`, height: h, role: "group", "aria-label": `${spec.title}: ${title}` });
     records.forEach((r, i) => {
-      const v = values(r, spec, field), y = i * rowH + 2, wide = W(mid(v)), c = Math.min(4, wide), name = byId.get(r.engine).name;
+      const v = values(r, spec, field), y = i * rowH + 2, wide = W(mid(v)), c = Math.min(4, wide), name = named(r, records);
       const text = `${number(mid(v), digits)}${unit === "%" || unit === "/s" ? "" : " "}${unit}`;
       const row = el("svg:g", { class: "row", tabindex: 0, role: "img", "aria-label": `${name}: ${text}` },
         el("svg:rect", { class: "hit", x: 0, y, width, height: rowH - 2 }),
         el("svg:text", { class: "name", x: 0, y: y + 18, text: name }),
-        el("svg:path", { class: "bar", fill: colour(r.engine),
+        el("svg:path", { class: "bar", fill: colour(r.engine), "fill-opacity": [1, .55, .3][Math.min(r.age, 2)],
           d: `M${left} ${y + 6}h${wide - c}q${c} 0 ${c} ${c}v${16 - 2 * c}q0 ${c} ${-c} ${c}h${-(wide - c)}z` }));
       let tail = wide;
       if (Array.isArray(v) && W(v[2]) - W(v[1]) > 3) {
@@ -247,10 +266,10 @@
           stroke: "var(--ink)", "stroke-width": 1.2, fill: "none", opacity: .7 }));
       }
       row.append(el("svg:text", { class: "val", x: left + tail + 7, y: y + 18, text: number(mid(v), digits) }));
-      const tipRow = [{ colour: colour(r.engine), value: text, name: label(r), note: range(v, digits) }];
-      row.addEventListener("pointermove", (event) => showTip(title, tipRow, event.clientX, event.clientY));
+      const tipRow = () => [{ mark: mark(r), value: text, name: label(r), note: range(v, digits) }];
+      row.addEventListener("pointermove", (event) => showTip(title, tipRow(), event.clientX, event.clientY));
       row.addEventListener("pointerleave", hideTip);
-      row.addEventListener("focus", () => { const b = row.getBoundingClientRect(); showTip(title, tipRow, b.left + left, b.top + 14); });
+      row.addEventListener("focus", () => { const b = row.getBoundingClientRect(); showTip(title, tipRow(), b.left + left, b.top + 14); });
       row.addEventListener("blur", hideTip);
       svg.append(row);
     });
@@ -290,8 +309,11 @@
       el("p", { class: "sub", text: typeof spec.sub === "function" ? (records.length ? spec.sub(about) : "") : spec.sub }));
     if (records.length) {
       const inner = $("charts").clientWidth - (innerWidth <= 600 ? 34 : 50);
-      if (spec.kind === "lines" && records.length > 1) node.append(el("ul", { class: "legend" }, ...records.map((r) => el("li", {},
-        el("span", { style: `background:${colour(r.engine)}` }), label(r)))));
+      if (spec.kind === "lines" && records.length > 1) node.append(el("ul", { class: "legend" }, ...records.map((r) => {
+        // Pointing at a name brings its line forward.
+        const focus = (on) => () => node.querySelectorAll(".series").forEach((line) => line.classList.toggle("dim", on && line.dataset.key !== key(r)));
+        return el("li", { onpointerenter: focus(true), onpointerleave: focus(false) }, mark(r), label(r));
+      })));
       if (!spec.panels) node.append(lines(spec, records, null, spec.title, spec.unit, inner));
       else {
         const shownPanels = panels(spec, records), draw = spec.kind === "lines" ? lines : bars;
@@ -341,9 +363,9 @@
     const records = shown(), tests = OUTCOMES.filter((t) => wanted.includes(t.metric));
     const about = tests.map((t) => t.about(records, setup(records, t.metric))).filter(Boolean);
     return el("article", { class: "card" }, ...about.map((text) => el("p", { class: "sub", text })),
-      el("div", { class: "scroll", style: "border:0;border-radius:0" }, table(
+      el("div", { class: "scroll" }, table(
         [{ t: "Engine" }, ...tests.map((t) => ({ t: typeof t.head === "function" ? t.head(setup(records, t.metric)) : t.head, n: t.n }))],
-        records.map((r) => [[swatch(r.engine), label(r)], ...tests.map((t) => r.metrics[t.metric] ? t.cell(r.metrics[t.metric]) : small(r.missing[t.metric]))]))));
+        records.map((r) => [[mark(r, false), label(r)], ...tests.map((t) => r.metrics[t.metric] ? t.cell(r.metrics[t.metric]) : small(r.missing[t.metric]))]))));
   }
 
   // --- the parts of the page: a question, then the tests that answer it --------------------
@@ -353,10 +375,32 @@
     const heads = [{ t: "Engine" }, ...tested.map((c) => ({ t: c.name }))];
     return el("article", { class: "card" }, el("h3", { text: "What each engine completed" }),
       el("p", { class: "sub", text: "The number of tests that gave a result. It says how complete the picture is, not how good the engine is." }),
-      el("div", { class: "scroll", style: "border:0;border-radius:0" }, table(heads, shown().map((r) => [[swatch(r.engine), label(r)],
+      el("div", { class: "scroll" }, table(heads, shown().map((r) => [[mark(r, false), label(r)],
         ...tested.map((c) => { const done = c.tests.filter((m) => r.metrics[m]).length;
           return done === c.tests.length ? `${done} of ${c.tests.length}` : el("b", { text: `${done} of ${c.tests.length}` }); })]))),
       not.length ? el("p", { class: "gaps" }, el("b", { text: "Not tested in this session: " }), `${not.map((c) => c.name.toLowerCase().replace("api", "API")).join(", ")}.`) : null);
+  }
+  // What each engine's Sparks were: figures from another kernel or driver may differ for that alone.
+  const several = (values) => [...new Set(values)].filter((v) => v !== undefined);
+  function machine(item, field) {
+    const found = several((item.machines || []).map((m) => m[field]));
+    return found.length ? found.join(", ") : null;
+  }
+  const model = (item) => {
+    const kinds = several((item.machines || []).map((m) => m.model));
+    return kinds.length ? kinds.map((name) => `${item.machines.filter((m) => m.model === name).length} × ${name}`).join(", ") : null;
+  };
+  const pages = (item) => { const size = several((item.machines || []).map((m) => m.page_size)); return size.length ? `${size.map((s) => s / 1024).join(" and ")} KB memory pages` : null; };
+  function bench() {
+    const records = shown(), unknown = records.filter((r) => !r.machines), known = records.filter((r) => r.machines);
+    const mixed = ["model", "kernel", "driver"].filter((field) => several(known.map((r) => machine(r, field))).length > 1);
+    const say = (text, more) => text ? [text, more ? small(more) : null].filter(Boolean) : small("Not recorded");
+    return el("article", { class: "card" }, el("h4", { text: "What they were measured on" }),
+      el("p", { class: "sub", text: "A new kernel or driver can change an engine’s speed by itself, so these belong to every result." }),
+      el("div", { class: "scroll stack" }, table([{ t: "Engine" }, { t: "Spark" }, { t: "Kernel" }, { t: "NVIDIA driver" }, { t: "DGX OS" }, { t: "Requests at once", n: true }],
+        records.map((r) => [[mark(r, false), label(r)], say(model(r)), say(machine(r, "kernel"), pages(r)), say(machine(r, "driver")), say(machine(r, "dgx_os")), String(r.seats)]))),
+      mixed.length ? el("p", { class: "gaps" }, el("b", { text: "Not the same on every run: " }), `${mixed.map((f) => ({ model: "the Spark", kernel: "the kernel", driver: "the driver" })[f]).join(" and ")}. Part of a difference can come from that.`) : null,
+      unknown.length ? el("p", { class: "gaps", text: "“Not recorded” means the tool that measured it didn’t save this. Sonar saves it with every run." }) : null);
   }
   function part(category) {
     const charts = CHARTS.filter((c) => category.tests.includes(c.metric)), table = OUTCOMES.some((t) => category.tests.includes(t.metric));
@@ -364,11 +408,27 @@
       table ? outcomes(category.tests) : null, ...charts.map(card));
   }
 
+  const jump = () => el("nav", { class: "jump", "aria-label": "Categories" }, ...asked().filter((c) => c.tests.length).map((c) => el("a", { href: `#${c.id}`, text: c.name })));
+
   function draw() {
     hideTip();
     const open = [...$("charts").querySelectorAll("details")].map((d) => d.open);
-    $("charts").replaceChildren(...(!lineup ? [] : shown().length ? [overview(), ...asked().filter((c) => c.tests.length).map(part)] : [el("p", { text: "Choose at least one engine." })]));
+    $("charts").replaceChildren(...(!lineup ? [] : shown().length ? [jump(), bench(), overview(), ...asked().filter((c) => c.tests.length).map(part)] : [el("p", { text: "Choose at least one engine." })]));
     $("charts").querySelectorAll("details").forEach((d, i) => { d.open = Boolean(open[i]); });
+  }
+
+  // One button for each engine; one with several versions here gets a button for each of them.
+  function choices(items, off, redraw) {
+    const button = (item, ...content) => el("button", { class: "chip", type: "button", "aria-pressed": String(!off.has(key(item))),
+      onclick: (event) => {
+        if (!off.delete(key(item))) off.add(key(item));
+        event.currentTarget.setAttribute("aria-pressed", String(!off.has(key(item))));
+        redraw();
+      } }, mark(item), ...content);
+    const byEngine = new Map();
+    for (const item of inOrder(items)) (byEngine.get(item.engine) || byEngine.set(item.engine, []).get(item.engine)).push(item);
+    return [...byEngine].map(([id, all]) => all.length === 1 ? button(all[0], byId.get(id).name, el("span", { class: "ver", text: version(all[0]) }))
+      : el("span", { class: "group", role: "group", "aria-label": `Versions of ${byId.get(id).name}` }, el("span", { text: byId.get(id).name }), ...all.map((item) => button(item, version(item)))));
   }
 
   function controls() {
@@ -377,26 +437,19 @@
       nodes.push(el("select", { "aria-label": "Session", onchange: (event) => { lineup = sessions()[event.target.value]; session(); } },
         ...sessions().map((l, i) => el("option", { value: i, text: l.title, selected: l === lineup }))));
     }
-    for (const r of [...(lineup ? lineup.records : [])].sort((a, b) => byId.get(a.engine).slot - byId.get(b.engine).slot)) {
-      nodes.push(el("button", { class: "chip", type: "button", "aria-pressed": String(!off.has(r.engine)),
-        onclick: (event) => {
-          if (!off.delete(r.engine)) off.add(r.engine);
-          event.currentTarget.setAttribute("aria-pressed", String(!off.has(r.engine)));
-          draw();
-          passes(false);
-        } }, swatch(r.engine), label(r)));
-    }
+    nodes.push(...choices(lineup ? lineup.records : [], hidden.results, draw));
     $("controls").replaceChildren(...nodes);
   }
 
   function session() {
     const setup = data.shapes.find((s) => s.id === shape);
-    const able = engines.filter((e) => e.runs_on.includes(setup.sparks)).map((e) => e.name);
     $("lineup-sub").textContent = lineup ? `${setup.about}. Measured on ${day(lineup.date)}. ${lineup.hardware}. ${lineup.client}.`
-      : `${setup.about}. Nothing is measured on this setup yet. ${able.length === 1 ? `${able[0]} is the only engine here that says it runs` : `${able.slice(0, -1).join(", ")} and ${able[able.length - 1]} say they run`} on ${setup.sparks === 1 ? "one Spark" : `${setup.sparks} Sparks`}.`;
+      : `${setup.about}. Nothing is measured on this setup yet.`;
     $("notes-part").hidden = !lineup;
-    $("notes").replaceChildren(...(lineup ? lineup.notes : []).map((text) => el("li", { text })));
+    $("notes").replaceChildren(...(lineup ? lineup.notes : []).map((text) => el("li", {}, el("span", { text }))) );
     tests();
+    picture(setup);
+    glance(setup);
     versions(setup);
     controls();
     draw();
@@ -447,7 +500,7 @@
       canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
       const c = canvas.getContext("2d");
       c.scale(scale, scale);
-      c.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+      c.font = `12px ${ink("--mono")}`;
       const span = view[1] - view[0], { size } = nice(span / 10000), digits = Math.max(0, -Math.floor(Math.log10(size) + 1e-9));
       c.textAlign = "center";
       for (let v = Math.ceil(view[0] / 10000 / size) * size; v <= view[1] / 10000 + 1e-9; v += size) {
@@ -585,8 +638,9 @@
       trace.step_tokens ? `about ${number(trace.step_tokens, 1)} tokens ${trace.streams === 1 ? "" : "for each request "}at this speed` : null,
       `${number(mean((s) => s.events.length))} kernels and copies on ${n === 1 ? "the" : "each"} Spark`,
       `two or more running at once for ${number(100 * mean((s) => s.together_us) / all)}% of the time`].filter(Boolean);
+    const on = trace.machines ? `Recorded on ${model(trace)}, kernel ${machine(trace, "kernel")}, NVIDIA driver ${machine(trace, "driver")}.` : "The kernel and driver were not recorded.";
     const card = el("article", { class: "card" }, el("h4", { text: label(trace) }),
-      el("p", { class: "sub", text: `${facts.join(", ")}.` }),
+      el("p", { class: "sub", text: `${facts.join(", ")}. ${on}` }),
       trace.note ? el("p", { class: "gaps" }, el("b", { text: trace.note })) : null,
       el("ul", { class: "legend kinds" }, ...used.map((g) => el("li", {}, el("span", { style: `background:var(${kindOf(g)[1]})` }), `${kindOf(g)[0]} `, el("b", { text: `${number(100 * time(g) / all, time(g) / all < .1 ? 1 : 0)}%` })))),
       canvas,
@@ -605,17 +659,18 @@
   async function passes(fresh = true) {
     const turn = ++drawn, here = recorded(), kinds = [...new Map(here.map((t) => [t.kind, t])).values()];
     if (!kinds.some((t) => t.kind === kind)) kind = kinds.length ? kinds[0].kind : null;
-    const chosen = here.filter((t) => t.kind === kind && !off.has(t.engine)).sort((a, b) => byId.get(a.engine).slot - byId.get(b.engine).slot);
+    const chosen = here.filter((t) => t.kind === kind);
+    const drawnNow = inOrder(chosen.filter((t) => !hidden.passes.has(key(t))));
     $("passes-sub").textContent = here.length ? "Every kernel each GPU ran, from left to right, on one clock. All engines have the same time scale. The recorder sees the GPUs and not the network cards, so a transfer shows as the kernel that waits for it."
       : "No engine has been recorded on this setup yet.";
     const button = (text, act) => el("button", { class: "chip", type: "button", text, onclick: act });
     $("passes-controls").replaceChildren(...kinds.map((t) => el("button", { class: "chip pick", type: "button", "aria-pressed": String(t.kind === kind), text: passName(t),
-      onclick: () => { kind = t.kind; passes(); } })), ...(chosen.length ? [el("span", { class: "zoom" }, button("Zoom in", () => zoom(.5)), button("Zoom out", () => zoom(2)), button("Whole pass", () => look(0, whole)))] : []));
-    const made = await Promise.all(chosen.map(unpack));
+      onclick: () => { kind = t.kind; passes(); } })), ...(chosen.length > 1 ? choices(chosen, hidden.passes, () => passes(false)) : []), ...(drawnNow.length ? [el("span", { class: "zoom" }, button("Zoom in", () => zoom(.5)), button("Zoom out", () => zoom(2)), button("Whole pass", () => look(0, whole)))] : []));
+    const made = await Promise.all(drawnNow.map(unpack));
     if (turn !== drawn) return;  // another setup or pass was chosen meanwhile
-    whole = Math.max(200, ...chosen.map((t) => t.length_us * 10));
+    whole = Math.max(200, ...drawnNow.map((t) => t.length_us * 10));
     if (fresh || !view) view = [0, whole];
-    const cards = chosen.map((trace, i) => passCard(trace, made[i]));
+    const cards = drawnNow.map((trace, i) => passCard(trace, made[i]));
     painters = cards.map(([, paint]) => paint);
     $("passes").replaceChildren(...cards.map(([card]) => card));
     look(...view);
@@ -642,32 +697,105 @@
       el("p", { class: "gaps", text: `Measured with ${tools || lineup.tool}. When a change to a test could change its result, the test gets a new version, and a chart only shows engines measured with the same one.` }),
       el("div", { class: "scroll" }, table([{ t: "Test" }, { t: "Version" }], rows))] : []));
   }
+  const here = () => engines.filter((e) => e.on[shape]);
   function versions(setup) {
-    const measured = engines.filter((e) => e.on[shape].state === "current").length;
-    $("engines-sub").textContent = `${engines.length} engines serve the model this way, by their own account. On ${setup.name}, ${measured || "none"} of them ${measured === 1 ? "has" : "have"} results here at the current version.`;
+    const listed = here(), measured = listed.filter((e) => e.on[shape].results.length).length;
+    $("engines-sub").textContent = `${listed.length === 1 ? "One engine runs" : `${listed.length} engines run`} DeepSeek’s published weights with its own arithmetic on ${setup.name}, by their own code or documents. ${measured ? `${measured} of them ${measured === 1 ? "has" : "have"} results here.` : "None has results here yet."}`;
+    const proof = (part) => [`${part.text} `, link(part.source, "source")];
     $("engines").replaceChildren(table(
-      [{ t: "Engine" }, { t: "Current version" }, { t: `Version measured on ${setup.name}` }, { t: "Sparks" }, { t: "How its arithmetic was checked" }],
-      engines.map((e) => [
-        [swatch(e.id), link(e.url, e.name)],
-        [link(e.current.url, e.current.version), el("span", { class: "small v", text: e.current.published ? day(e.current.published) : "" })],
-        e.on[shape].version ? [e.on[shape].version, el("span", { class: "small" }, state(e))]
-          : [state(e), e.waiting?.[shape] && e.on[shape].state === "unmeasured" ? el("span", { class: "small", text: e.waiting[shape] }) : null].filter(Boolean),
-        e.sparks, e.evidence])));
+      [{ t: "Engine" }, { t: "Current version" }, { t: "Results here" }, { t: "Weights", c: "proof" }, { t: "Math", c: "proof" }, { t: "Runs on" }],
+      listed.map((e) => {
+        const on = e.on[shape];
+        return [
+          [mark({ engine: e.id, age: 0 }, false), link(e.url, e.name), e.mode ? el("span", { class: "small", text: `Listed ${e.mode}` }) : null].filter(Boolean),
+          [el("span", { class: "ver" }, link(e.current.url, version({ version: e.current.version }))),
+            el("span", { class: "small", text: e.current.version.includes(",") ? e.current.version.replace(/^[^,]*, /, "").replace(/^./, (c) => c.toUpperCase()) : e.current.published ? day(e.current.published) : "" }),
+            e.reviewed && e.reviewed !== e.current.version ? el("span", { class: "small", text: `Weights, math and setups checked at ${e.reviewed}` }) : null].filter(Boolean),
+          on.results.length ? on.results.map((r) => el("div", { class: "result" }, el("span", { class: "ver", text: version(r) }), state(r.state)))
+            : [state("unmeasured"), e.waiting?.[shape] ? el("span", { class: "small", text: e.waiting[shape] }) : null].filter(Boolean),
+          proof(e.weights), proof(e.math),
+          el("div", { class: "tags" }, ...data.shapes.filter((s) => e.setups[s.id]).map((s) => el("a", { href: e.setups[s.id], class: s.id === shape ? "here" : null, title: `Where ${e.name} says so`, text: s.name }))),
+        ];
+      })));
+  }
+
+  const switched = (id) => id.endsWith("-switched");
+  function glance(setup) {
+    const listed = here(), measured = listed.filter((e) => e.on[shape].results.length), runs = new Set(sessions().flatMap((l) => l.records.map(key)));
+    const tile = (k, v, d) => el("div", { class: "tile" }, el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "d", text: d }));
+    const records = lineup ? lineup.records : [], known = records.filter((r) => r.machines);
+    const fact = (k, read, note) => {
+      const found = several(known.map(read).filter(Boolean));
+      return tile(k, found.join(", ") || "Not recorded", known.length < records.length ? `Not recorded for ${records.length - known.length} of ${records.length} results` : note);
+    };
+    $("live-name").textContent = setup.name;
+    $("live-src").textContent = setup.about;
+    document.querySelector(".live-box").classList.toggle("empty", !lineup);
+    $("tiles").replaceChildren(tile("Engines", String(listed.length), `${listed.length === 1 ? "runs" : "run"} on this setup`),
+      tile("Measured", String(measured.length), runs.size > measured.length ? `engines, in ${runs.size} versions` : measured.length === 1 ? "engine has results" : "engines have results"),
+      tile("Last measured", lineup ? new Date(`${lineup.date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) : "–", lineup ? lineup.date.slice(0, 4) : "nothing on this setup yet"));
+    $("machine-tiles").hidden = !known.length;
+    $("machine-none").hidden = !lineup || Boolean(known.length);
+    $("machine-tiles").replaceChildren(fact("Spark", model, "every Spark’s exact model"), fact("Kernel", (r) => machine(r, "kernel"), "on every Spark"), fact("NVIDIA driver", (r) => machine(r, "driver"), "on every Spark"));
+  }
+
+  // The Sparks and their cables, drawn as on switchle.ss. Everything in it is a number from this file.
+  function picture(setup) {
+    const n = setup.sparks, hub = switched(setup.id), cx = 220, cy = 200, R = n > 6 ? 150 : 142, k = n === 1 ? 2.2 : n <= 4 ? 1.6 : n <= 6 ? 1.34 : 1.08;
+    const turn = hub ? -90 : n % 2 ? -90 : -90 - 180 / n;
+    const at = n === 1 ? [[cx, cy]] : Array.from({ length: n }, (_, i) => { const a = (turn + i * 360 / n) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+    const cables = hub ? at.map(([x, y]) => `M${x},${y} L${cx},${cy}`) : n === 1 ? [] : n === 2 ? [`M${at[0]} L${at[1]}`]
+      : at.map((p, i) => n === 3 ? `M${p} L${at[(i + 1) % n]}` : `M${p} A${R},${R} 0 0 1 ${at[(i + 1) % n]}`);
+    const svg = $("fabric-svg"), text = (cls, x, y, words) => el("svg:text", { class: cls, x, y, text: words });
+    const pattern = el("svg:pattern", { id: "foam", width: 2.6, height: 2.6, patternUnits: "userSpaceOnUse", patternTransform: "matrix(1 -0.5 0 1 0 0)" },
+      el("svg:circle", { cx: .7, cy: .7, r: .42 }), el("svg:circle", { cx: 2, cy: 1.9, r: .36 }));
+    svg.replaceChildren(el("svg:defs", {}, pattern), el("svg:circle", { cx, cy, r: R, fill: "none", stroke: "var(--line)", "stroke-dasharray": "1 7" }));
+    cables.forEach((d, i) => svg.append(el("svg:path", { class: "cable-glow", d }), el("svg:path", { class: "cable", d, style: `animation-delay:${i * 70}ms` })));
+    if (!still) cables.forEach((path, i) => {
+      const dur = (hub ? 1.5 : 2.3) + (i % 3) * .17;
+      for (const [begin, more] of [[i * .31, {}], [i * .31 + dur / 2, { keyPoints: "1;0", keyTimes: "0;1", calcMode: "linear" }]]) {
+        svg.append(el("svg:circle", { class: "pulse", r: 2.6 }, el("svg:animateMotion", { dur: `${dur}s`, begin: `-${begin.toFixed(2)}s`, repeatCount: "indefinite", path, ...more })));
+      }
+    });
+    if (hub) svg.append(el("svg:g", { class: "hub" }, el("svg:rect", { x: cx - 37, y: cy - 17, width: 74, height: 34, rx: 17 }), text("", cx, cy + 4, "switch")));
+    else if (n > 2) svg.append(el("svg:circle", { class: "hub-ghost", cx, cy, r: 48 }), text("hub-label", cx, cy + 4, "no switch"));
+    else svg.append(text("hub-label", cx, n === 1 ? cy + 96 : cy + 30, n === 1 ? "no switch, no cables" : "one cable"));
+    at.forEach(([x, y], i) => {
+      const poly = (cls, points) => el("svg:polygon", { class: cls, points: points.map(([a, b]) => `${(x + a * k).toFixed(1)},${(y + b * k).toFixed(1)}`).join(" ") });
+      const face = (u0, u1, v0, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [26 * u, 7.5 - 13 * u + 11 * v]);
+      svg.append(el("svg:g", { class: "node", style: `transform-origin:${x}px ${y}px;animation-delay:${i * 60}ms` },
+        poly("shade", [[0, -3], [29, 11.5], [0, 26], [-29, 11.5]]), poly("flank", [[-26, -5.5], [0, 7.5], [0, 18.5], [-26, 5.5]]),
+        poly("face", face(0, 1, 0, 1)), poly("foam", face(.25, .75, .1, .9)), poly("grip", face(.07, .2, .2, .8)), poly("grip", face(.8, .93, .2, .8)),
+        poly("lid", [[0, -18.5], [26, -5.5], [0, 7.5], [-26, -5.5]]),
+        el("svg:text", { x, y: y - 2.2 * k, style: `font-size:${(8.4 * k).toFixed(1)}px`, text: String(i + 1) })));
+    });
+    $("fabric-name").textContent = setup.name;
+    $("fabric-how").textContent = setup.about;
+    const kinds = [["switchless", data.shapes.filter((s) => !switched(s.id))], ["switched", data.shapes.filter((s) => switched(s.id))]];
+    const pick = (text, on, id, name) => el("button", { type: "button", "aria-pressed": String(on), "aria-label": name, text, onclick: () => choose(id) });
+    $("fabric").replaceChildren(...kinds.map(([name, all]) => pick(name, all.includes(setup), (all.includes(setup) ? setup : name === "switched" ? all[0] : all[all.length - 1]).id)));
+    $("sparks").replaceChildren(el("span", { text: "Sparks" }), ...kinds.find(([, all]) => all.includes(setup))[1].map((s) => pick(String(s.sparks), s === setup, s.id, s.about)));
   }
 
   // --- the parts that do not change --------------------------------------------------------
-  $("title").textContent = `${data.model.name} on DGX Spark`;
+  $("model").textContent = data.model.name;
   $("private").hidden = !data.private;
-  $("shapes").append(...data.shapes.map((s) => { const count = data.lineups.filter((l) => l.shape === s.id).length;
-    return el("button", { class: "tab", type: "button", "data-shape": s.id, "aria-pressed": String(s.id === shape), title: s.about, onclick: () => choose(s.id) },
-      s.name, count ? null : el("span", { class: "small", text: "not measured yet" })); }));
-  $("rules").append(...data.rules.map((text) => el("li", { text })));
-  $("excluded").append(...data.excluded.flatMap((x) => [el("dt", { text: x.name }), el("dd", { text: x.reason })]));
+  $("shapes").append(...data.shapes.map((s) => el("button", { class: "tab", type: "button", "data-shape": s.id, "aria-pressed": String(s.id === shape), title: s.about, onclick: () => choose(s.id) },
+    s.name, el("span", { text: String(engines.filter((e) => e.on[s.id]).length) }))));
+  // "Weights: the values …" reads as a name and what it asks.
+  $("rules").append(...data.rules.map((text) => { const [, name, rest] = /^([^:.]{1,60}): (.*)$/.exec(text) || [null, null, text];
+    return el("li", {}, el("div", {}, name ? el("b", { text: name }) : null, name ? rest.replace(/^./, (c) => c.toUpperCase()) : rest)); }));
   const newest = data.lineups[0];
   $("foot").append(`Built on ${day(data.built)}. Current versions checked on ${day(engines.map((e) => e.current.checked).sort()[0])}.`,
     ...(newest ? [` Measured with ${newest.tool}; `, link(newest.source, "the raw records are public"), "."] : []));
   session();
+  $("theme").addEventListener("click", () => {
+    const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("sonar-theme", theme); } catch { /* it lasts for this visit */ }
+    painters.forEach((paint) => paint());
+  });
   let last = innerWidth;
   addEventListener("resize", () => { if (innerWidth !== last) { last = innerWidth; draw(); painters.forEach((paint) => paint()); } });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => painters.forEach((paint) => paint()));
+  document.fonts?.ready.then(() => painters.forEach((paint) => paint()));
 })();

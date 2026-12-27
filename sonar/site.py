@@ -2,9 +2,9 @@
 
 ``sonar site build`` writes one self-contained HTML file from data kept beside it:
 
-- ``engines.json``: the engines that qualify, why, and each one's current version;
-- ``lineups/ID/lineup.json``: one session's conditions (hardware, client, date), and
-- ``lineups/ID/ENGINE.json``: what one engine measured in that session;
+- ``engines.json``: the engines that qualify, why, the setups each one runs on, and its current version;
+- ``lineups/ID/lineup.json``: one set of conditions (hardware, client, date), and
+- ``lineups/ID/*.json``: what one version of one engine measured in them, and on which machines;
 - ``traces/*.json``: one forward pass of an engine on every Spark (``sonar trace``).
 
 A chart only ever draws one line-up, so every point on it shares the hardware, the client
@@ -29,13 +29,14 @@ import urllib.request
 from pathlib import Path
 
 from . import inside, trace as passes, versions
+from .machines import NEEDED
 
-ENGINES = "sonar-site-engines/1"
+ENGINES = "sonar-site-engines/2"
 LINEUP = "sonar-site-lineup/1"
 RECORD = "sonar-site-record/1"
 TRACE = passes.SCHEMA
 PAGE = Path(__file__).resolve().parent / "page"
-SLOTS = 8  # the categorical palette's length: an engine keeps its colour, so no ninth
+SLOTS = 16  # eight colours, each with a round mark and then with a diamond: an engine keeps its own
 PROTOCOL5 = ("burst", "decode", "prefill", "arrivals", "returning", "nll", "api")
 # What each part of the page answers, and the tests that answer it (from both kinds of session).
 CATEGORIES = (
@@ -55,12 +56,25 @@ SHAPES = (("tp1", "TP1", 1, "One Spark"), ("tp2", "TP2", 2, "Two Sparks"),
           ("tp6-switched", "TP6-switched", 6, "Six Sparks on a switch"), ("tp8-switched", "TP8-switched", 8, "Eight Sparks on a switch"))
 METRICS = tuple(metric for _, _, _, metrics in CATEGORIES for metric in metrics)
 SUITE = tuple(metric for metric in METRICS if metric not in ("nll", "arrivals", "burst", "decode"))
+SPARKS = {shape: count for shape, _, count, _ in SHAPES}
 _ID = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
 _MARK = re.compile(r"/\*SONAR:(STYLE|DATA|SCRIPT)\*/")
 
 
 class SiteError(ValueError):
     """The page's data is wrong; the message names the file and what to change."""
+
+
+def _setups_from_counts(old: dict) -> dict:
+    """``sonar-site-engines/1`` listed numbers of Sparks; 2 lists setups, each with its source."""
+    engines = [{key: value for key, value in engine.items() if key not in ("runs_on", "sparks", "kv", "evidence")} | {
+        "setups": {shape: engine["url"] for shape, count in SPARKS.items() if count in engine["runs_on"]},
+        "weights": {"text": engine.get("weights") or "Published values", "source": engine["url"]},
+        "math": {"text": engine["evidence"], "source": engine["url"]}} for engine in old["engines"]]
+    return {key: value for key, value in old.items() if key != "excluded"} | {"schema": "sonar-site-engines/2", "engines": engines}
+
+
+versions.UPGRADES["sonar-site-engines/1"] = _setups_from_counts
 
 
 def _read(path: Path, schema: str) -> dict:
@@ -129,7 +143,7 @@ def settle(records: list[dict], date: str) -> None:
             if not any(record is kept for kept in best):
                 del record["metrics"][metric]
                 record["missing"] = (record.get("missing") or {}) | {
-                    metric: "It was measured with another version of this test than the engines shown, so it can’t be compared."}
+                    metric: "It was measured with another version of this test than the others here, so it can’t be compared."}
 
 
 def load_engines(root: Path) -> dict:
@@ -138,28 +152,61 @@ def load_engines(root: Path) -> dict:
     _need(registry, ("model", "rules", "engines"), path)
     seen, slots = set(), set()
     for engine in registry["engines"]:
-        _need(engine, ("id", "name", "url", "slot", "current", "evidence"), f"{path}: {engine.get('id')}")
+        _need(engine, ("id", "name", "url", "slot", "current", "setups", "weights", "math"), f"{path}: {engine.get('id')}")
         if not _ID.match(engine["id"]) or engine["id"] in seen:
             raise SiteError(f"{path}: engine id {engine['id']!r} is not a unique slug")
         if engine["slot"] not in range(1, SLOTS + 1) or engine["slot"] in slots:
             raise SiteError(f"{path}: {engine['id']}: slot {engine['slot']} is taken or not in 1-{SLOTS}")
         _need(engine["current"], ("version", "checked"), f"{path}: {engine['id']}.current")
-        if not set(engine.get("runs_on") or ()) <= {count for _, _, count, _ in SHAPES} or not engine.get("runs_on"):
-            raise SiteError(f"{path}: {engine['id']}: runs_on lists the numbers of Sparks it runs on")
+        if not set(engine["setups"]) <= set(SPARKS):
+            raise SiteError(f"{path}: {engine['id']}: setups are {', '.join(SPARKS)}")
+        for name, source in (*engine["setups"].items(), *((part, engine[part].get("source")) for part in ("weights", "math"))):
+            if not str(source).startswith("https://"):
+                raise SiteError(f"{path}: {engine['id']}: {name} needs a link to the page that shows it")
         seen.add(engine["id"])
         slots.add(engine["slot"])
     return registry
 
 
-def load_lineups(root: Path, engine_ids: set, extra: Path | None = None) -> list[dict]:
-    """Every line-up with its records, newest first. ``extra`` is a second lineups folder
-    (records kept out of the repository) merged into the first by line-up id."""
+def _known(engine: str, shape: str, setups: dict, where) -> None:
+    if engine not in setups:
+        raise SiteError(f"{where}: engine {engine!r} is not in engines.json")
+    if shape not in setups[engine]:
+        raise SiteError(f"{where}: engines.json doesn't list {shape} among the setups {engine} runs on")
+
+
+def _machines(record: dict, shape: str, where) -> None:
+    """The record says what each Spark was. Protocol 5 results never did, so only those may lack it."""
+    machines = record.get("machines")
+    if machines is None and not record.get("suite"):
+        return
+    if len(machines or ()) != SPARKS[shape]:
+        raise SiteError(f"{where}: describes {len(machines or ())} machines on {shape}; run the suite with --node for every Spark")
+    for number, machine in enumerate(machines, 1):
+        _need(machine, NEEDED, f"{where}: machine {number}")
+
+
+def _numbered(version: str) -> list[int]:
+    return [int(number) for number in re.findall(r"\d+", version)]
+
+
+def _ages(records: list[dict], current: str) -> None:
+    """Number one engine's versions, the newest 0: the page draws each in its own style and
+    shows the newest first. The engine's current version is always the newest."""
+    order = sorted({record["version"] for record in records}, key=lambda version: (_same_version(version, current), _numbered(version)), reverse=True)
+    for record in records:
+        record["age"] = order.index(record["version"])
+
+
+def load_lineups(root: Path, setups: dict, extra: Path | None = None) -> list[dict]:
+    """Every line-up with its records, newest first. ``setups`` are each engine's. ``extra`` is a second
+    lineups folder (records kept out of the repository) merged into the first by line-up id."""
     lineups = []
     for path in sorted((root / "lineups").glob("*/lineup.json")):
         lineup = _read(path, LINEUP)
         _need(lineup, ("title", "date", "shape", "hardware", "client", "runs", "source"), path)
-        if lineup["shape"] not in [shape for shape, *_ in SHAPES]:
-            raise SiteError(f"{path}: shape must be one of {', '.join(shape for shape, *_ in SHAPES)}")
+        if lineup["shape"] not in SPARKS:
+            raise SiteError(f"{path}: shape must be one of {', '.join(SPARKS)}")
         lineup["id"] = path.parent.name
         expected = lineup.setdefault("metrics", list(PROTOCOL5))
         if set(expected) - set(METRICS):
@@ -169,10 +216,10 @@ def load_lineups(root: Path, engine_ids: set, extra: Path | None = None) -> list
         for file in (f for folder in folders for f in sorted(folder.glob("*.json")) if f.name != "lineup.json"):
             record = _read(file, RECORD)
             _need(record, ("engine", "version", "seats", "metrics", "tests"), file)
-            if record["engine"] not in engine_ids:
-                raise SiteError(f"{file}: engine {record['engine']!r} is not in engines.json")
-            if any(r["engine"] == record["engine"] for r in lineup["records"]):
-                raise SiteError(f"{file}: a second record of {record['engine']} in {lineup['id']}")
+            _known(record["engine"], lineup["shape"], setups, file)
+            if any(r["engine"] == record["engine"] and _same_version(r["version"], record["version"]) for r in lineup["records"]):
+                raise SiteError(f"{file}: a second record of {record['engine']} {record['version']} in {lineup['id']}")
+            _machines(record, lineup["shape"], file)
             if not isinstance(record.get("released"), bool):
                 raise SiteError(f"{file}: say whether the build is released (true or false)")
             unknown = set(record["metrics"]) | set(record.get("missing") or {})
@@ -192,21 +239,19 @@ def load_lineups(root: Path, engine_ids: set, extra: Path | None = None) -> list
     return sorted(lineups, key=lambda item: (item["date"], item["id"]), reverse=True)
 
 
-def load_traces(root: Path, engine_ids: set, extra: Path | None = None) -> list[dict]:
+def load_traces(root: Path, setups: dict, extra: Path | None = None) -> list[dict]:
     """Every recorded pass. The kernels go into the page compressed: a prompt being read has
     tens of thousands, and only the passes someone looks at are unpacked."""
-    sparks = {shape: count for shape, _, count, _ in SHAPES}
     kernels = root / "traces" / "kernels.json"
     lists = json.loads(kernels.read_text(encoding="utf-8")) if kernels.is_file() else {}
     traces, seen = [], set()
     for path in (file for folder in (root, extra) if folder for file in sorted((folder / "traces").glob("*.json")) if file.name != "kernels.json"):
         trace = _read(path, TRACE)
         _need(trace, ("engine", "version", "shape", "what", "names", "sparks", "length_us"), path)
-        if trace["engine"] not in engine_ids:
-            raise SiteError(f"{path}: engine {trace['engine']!r} is not in engines.json")
+        _known(trace["engine"], trace["shape"], setups, path)
         if versions.of(trace) != versions.test("trace") or trace.get("kernels_sha256") != passes.rules_digest(lists.get(trace["engine"]) or {}):
             raise SiteError(f"{path}: cut by an older Sonar or sorted by an older traces/kernels.json; cut it again with sonar trace --from-raw")
-        if len(trace["sparks"]) != sparks.get(trace["shape"]):
+        if len(trace["sparks"]) != SPARKS[trace["shape"]]:
             raise SiteError(f"{path}: {len(trace['sparks'])} Sparks recorded on {trace['shape']}")
         if not isinstance(trace.get("released"), bool):
             raise SiteError(f"{path}: say whether the build is released (true or false)")
@@ -214,9 +259,10 @@ def load_traces(root: Path, engine_ids: set, extra: Path | None = None) -> list[
                for spark in trace["sparks"] for event in spark["events"] for name in event[2:3]):
             raise SiteError(f"{path}: an event has no name or a negative time")
         kind = f"write-{trace['streams']}" if trace["what"] == "write" else f"read-{trace['tokens']}"
-        if (trace["shape"], trace["engine"], kind) in seen:
-            raise SiteError(f"{path}: a second {kind} pass of {trace['engine']} on {trace['shape']}")
-        seen.add((trace["shape"], trace["engine"], kind))
+        if (trace["shape"], trace["engine"], trace["version"], kind) in seen:
+            raise SiteError(f"{path}: a second {kind} pass of {trace['engine']} {trace['version']} on {trace['shape']}")
+        seen.add((trace["shape"], trace["engine"], trace["version"], kind))
+        _machines(trace, trace["shape"], path)
         # A layer adds to a pass. One this Sonar can't read is left off, and the pass still stands.
         trace["layers"] = [layer for layer in trace.get("layers") or [] if layer.get("layer") == inside.LAYER]
         if any(len(event) > 4 and event[4] not in range(len(trace["layers"][0]["kernels"]))
@@ -236,29 +282,34 @@ def _same_version(a: str, b: str) -> bool:
 def assemble(root: Path, *, private: bool = False, extra: Path | None = None) -> dict:
     """What the page draws: the registry, the line-ups, and each engine's state in each."""
     registry = load_engines(root)
-    lineups = load_lineups(root, {engine["id"] for engine in registry["engines"]}, extra)
-    traces = load_traces(root, {engine["id"] for engine in registry["engines"]}, extra)
+    setups = {engine["id"]: engine["setups"] for engine in registry["engines"]}
+    lineups = load_lineups(root, setups, extra)
+    traces = load_traces(root, setups, extra)
     held = [trace["engine"] for trace in traces if not (private or trace["released"])]
+    traces = [trace for trace in traces if private or trace["released"]]
     for lineup in lineups:
         kept = [r for r in lineup["records"] if private or r["released"]]
         held += [r["engine"] for r in lineup["records"] if r not in kept]
         lineup["records"] = kept
         settle(kept, lineup["date"])
     for engine in registry["engines"]:
+        current, own = engine["current"]["version"], lambda items: [item for item in items if item["engine"] == engine["id"]]
+        for group in [own(lineup["records"]) for lineup in lineups] + [
+                [trace for trace in own(traces) if (trace["shape"], trace["kind"]) == key] for key in {(t["shape"], t["kind"]) for t in traces}]:
+            _ages(group, current)
         engine["on"] = {}
-        for shape, _, sparks, _ in SHAPES:
-            measured = [(lineup, record) for lineup in lineups for record in lineup["records"]
-                        if lineup["shape"] == shape and record["engine"] == engine["id"]]
-            if not measured:
-                engine["on"][shape] = {"state": "unmeasured" if sparks in engine["runs_on"] else "unsupported"}
-                continue
-            lineup, record = measured[0]
-            engine["on"][shape] = {"version": record["version"], "lineup": lineup["id"], "date": lineup["date"], "state": (
-                "unreleased" if not record["released"] else
-                "current" if _same_version(record["version"], engine["current"]["version"]) else "behind")}
+        for shape in engine["setups"]:  # an engine appears only where its own documents say it runs
+            measured: dict[str, dict] = {}
+            for lineup in lineups:  # the newest session with each version
+                for record in own(lineup["records"]) if lineup["shape"] == shape else ():
+                    measured.setdefault(record["version"], {"version": record["version"], "date": lineup["date"], "state": (
+                        "unreleased" if not record["released"] else "current" if _same_version(record["version"], current) else "behind")})
+            results = list(measured.values())
+            _ages(results, current)
+            results.sort(key=lambda result: result.pop("age"))
+            engine["on"][shape] = {"state": results[0]["state"] if results else "unmeasured", "results": results}
     return {"model": registry["model"], "rules": registry["rules"], "engines": registry["engines"],
-            "excluded": registry.get("excluded") or [], "lineups": lineups, "private": private,
-            "traces": [trace for trace in traces if private or trace["released"]],
+            "lineups": lineups, "private": private, "traces": traces,
             "shapes": [dict(zip(("id", "name", "sparks", "about"), shape)) for shape in SHAPES],
             "categories": [dict(zip(("id", "name", "question", "metrics"), category)) for category in CATEGORIES],
             "held": sorted(set(held)),
@@ -564,11 +615,15 @@ def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, 
     if without:
         raise SiteError(f"{folders[0]}: no {', '.join(without)}; give the reason with --missing NAME=REASON")
     index = runs[0][1]
+    if not index.get("machines"):
+        raise SiteError(f"{folders[0]}: doesn't say what the machines were; run the suite with --node for every Spark")
+    if any(run.get("machines") != index["machines"] for _, run in runs):
+        raise SiteError(f"{folders[0]}: the starts ran on machines with different models, kernels or drivers; measure both on the same")
     energies = [step["energy"] for _, run in runs for step in run["steps"] if step.get("energy")]
     record = {"schema": RECORD, "engine": engine, "version": version, "released": released, "seats": seats,
               "starts": len(runs), "started_utc": [run["started_utc"] for _, run in runs],
               "sonar": ", ".join(sorted({(run.get("tool") or {}).get("version") or "before 1.2.0" for _, run in runs})),
-              "suite": {"name": index["suite"]["name"], "sha256": index["suite_sha256"]},
+              "suite": {"name": index["suite"]["name"], "sha256": index["suite_sha256"]}, "machines": index["machines"],
               "tests": {metric: tests[metric] for metric in sorted(metrics)}, "setup": setup, "limits": limits,
               "metrics": metrics, "missing": dict(sorted(missing.items()))}
     if "energy" in metrics:

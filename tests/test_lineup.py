@@ -15,7 +15,7 @@ from sonar import __main__ as cli, __version__, site, suite
 
 from .clever_model import Model
 from .plain_server import PlainServer
-from .test_site import engine
+from .test_site import SPARK, engine
 
 SUITE = Path(__file__).resolve().parent.parent / "site" / "suite.json"
 CLOSED = {"warmup": 0.1, "duration": 0.6, "batches": 2, "max_tokens": 16}
@@ -66,6 +66,18 @@ class LineupTest(unittest.TestCase):
                     # One API check asks for text completions; counters are read only where a server has them.
                     self.assertEqual(paths - {"/v1/chat/completions", "/v1/models"}, {"/v1/completions", "/metrics"})
             options = {"engine": "alpha", "version": "v2", "seats": 8, "released": True}
+            with self.assertRaisesRegex(site.SiteError, "run the suite with --node for every Spark"):
+                site.import_suite(folders, missing={}, **options)
+
+            def change(folder: Path, **more) -> dict:
+                index = json.loads((folder / "suite.json").read_text()) | more
+                (folder / "suite.json").write_text(json.dumps(index))
+                return index
+            change(folders[0], machines=[SPARK] * 4)
+            change(folders[1], machines=[SPARK] * 3 + [SPARK | {"driver": "590.1"}])
+            with self.assertRaisesRegex(site.SiteError, "different models, kernels or drivers"):
+                site.import_suite(folders, missing={}, **options)
+            change(folders[1], machines=[SPARK] * 4)
             made = site.import_suite(folders, missing={}, **options)
             self.assertEqual(set(made["metrics"]) | set(made["missing"]), set(site.SUITE))
             self.assertEqual((list(made["missing"]), made["starts"]), (["energy"], 2))
