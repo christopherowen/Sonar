@@ -1,0 +1,17 @@
+{
+ "ds41-fast": {
+  "groups": [
+   ["network", "ds41::comm::|ds41_ring_|ring_fused|unpack_rowshard|unpack_qkv_ag"],
+   ["drafting", "dspark"],
+   ["experts", "moe|router|p37d::dense|shared_w1w3|ced_w2|p24d_build_work|early_l2_prefetch"],
+   ["memory", "engram|cyclic4_unpack_block"],
+   ["mixing", "mhc"],
+   ["output", "g16_|cert_|hfd_|lm_head|sample|argmax|capture_last_hidden"],
+   ["attention", "attn|csa2|lctx|qkv|kv_|z2b_mxfp8|rt_linear_|rmsnorm|rt_tma_256t|wob|rope|cyclic4|prefill_mxfp8|prefill_bf16|act_quant|cqsp"]
+  ],
+  "phases": {
+   "write": [["Model", "rt_embed_mhc_init_kernel"], ["Guessing ahead", "dspark_"]],
+   "read": [["Reading the prompt", "rt_embed_mhc_init_kernel"], ["First tokens", "dspark_"]]
+  }
+ }
+}

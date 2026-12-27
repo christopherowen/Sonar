@@ -1,0 +1,46 @@
+{
+ "schema": "sonar-site-record/1",
+ "engine": "miaai",
+ "version": "v1.9.1",
+ "released": true,
+ "seats": 16,
+ "build": "MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks v1.9.1 (commit 42bba0ee57, CUDA 13.0.88 build, default switchless ring ./start-switchless.sh)",
+ "model_revision": "8108c1f477ea07125394e8be834696f6f9b13cfe",
+ "tests": {
+  "burst": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "decode": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "arrivals": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  }
+ },
+ "metrics": {
+  "burst": {
+   "1": [101.5, 97.0, 114.0],
+   "2": [138.0, 134.5, 142.3],
+   "4": [183.0, 173.5, 186.3],
+   "8": [222.5, 217.6, 223.5],
+   "16": [260.7, 258.3, 261.4],
+   "32": [260.9, 258.7, 266.3],
+   "64": [269.3, 267.9, 270.2]
+  },
+  "decode": {
+   "code": [143.1, 138.7, 151.6],
+   "prose": [96.4, 91.0, 120.5],
+   "structured": [183.5, 179.5, 190.1]
+  },
+  "arrivals": {
+   "wall_s": [24.19, 24.18, 24.37],
+   "pause_s": [0.09, 0.09, 0.09]
+  }
+ },
+ "missing": {
+  "api": "The server had already stopped when this test began.",
+  "nll": "This version has no /v1/completions route, which the test needs.",
+  "prefill": "This version has no /v1/completions route, which the test needs.",
+  "returning": "One of the four Sparks dropped out during this test. We have not established why."
+ }
+}

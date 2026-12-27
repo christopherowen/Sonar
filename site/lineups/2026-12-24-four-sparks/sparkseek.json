@@ -1,0 +1,74 @@
+{
+ "schema": "sonar-site-record/1",
+ "engine": "sparkseek",
+ "version": "v0.7.0",
+ "released": true,
+ "seats": 16,
+ "build": "Enntity/sparkseek v0.7.0 (commit be808df1c6, Atlas d6f367672, CUDA 13.5 SM121, default TP=4 closed RDMA ring)",
+ "model_revision": "8108c1f477ea07125394e8be834696f6f9b13cfe",
+ "tests": {
+  "burst": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "decode": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "prefill": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "arrivals": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "returning": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "nll": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "api": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  }
+ },
+ "metrics": {
+  "burst": {
+   "1": [96.2, 93.8, 96.5],
+   "2": [139.5, 139.1, 148.4],
+   "4": [200.1, 191.4, 208.6],
+   "8": [269.2, 269.0, 279.8],
+   "16": [345.4, 341.9, 350.7],
+   "32": [317.4, 316.5, 319.9],
+   "64": [303.8, 302.9, 304.6]
+  },
+  "decode": {
+   "code": [127.5, 125.4, 129.9],
+   "prose": [82.3, 79.7, 115.2],
+   "structured": [172.0, 170.5, 173.4]
+  },
+  "prefill": {
+   "8192": [13395.0, 13363.0, 13428.0],
+   "32768": [16989.0, 16980.0, 16993.0],
+   "65536": [17373.0, 17338.0, 17397.0],
+   "131072": [17402.0, 17380.0, 17412.0],
+   "262144": [17144.0, 17116.0, 17147.0],
+   "524288": [16537.0, 16537.0, 16538.0]
+  },
+  "arrivals": {
+   "wall_s": [14.64, 14.52, 14.82],
+   "pause_s": [1.12, 1.11, 1.12]
+  },
+  "returning": {
+   "first_s": 10.35,
+   "again_s": 10.47
+  },
+  "nll": {
+   "mean": 0.871706,
+   "tokens": 54957
+  },
+  "api": {
+   "passed": 11,
+   "total": 11,
+   "failed": []
+  }
+ },
+ "missing": {}
+}

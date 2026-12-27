@@ -1,0 +1,203 @@
+{
+  "schema": "sonar-site-engines/1",
+  "model": {
+    "name": "DeepSeek-V4.1-Flash-1214",
+    "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "revision": "8108c1f477ea"
+  },
+  "rules": [
+    "Weights: the values DeepSeek published. Repacking them is fine when every value comes back exactly.",
+    "Arithmetic: the operations of DeepSeek’s own inference code, at the precision it uses. No skipped experts and no lower-precision shortcuts, in reading or in writing.",
+    "Memory of the conversation (KV cache): kept at the model’s own precision.",
+    "Speculative drafts are allowed, because the full model checks every drafted token."
+  ],
+  "engines": [
+    {
+      "id": "spark-ds41f",
+      "name": "spark-ds41f",
+      "slot": 1,
+      "url": "https://github.com/christopherowen/spark-ds41f",
+      "releases": "christopherowen/spark-ds41f",
+      "current": {
+        "version": "spark-ds41f-1214",
+        "published": "2026-12-14",
+        "url": "https://github.com/christopherowen/spark-ds41f/releases/tag/spark-ds41f-1214",
+        "checked": "2026-12-27"
+      },
+      "sparks": "1 to 8",
+      "runs_on": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        8
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Model's own layout",
+      "evidence": "Kernels compared with DeepSeek’s inference code; prompt score",
+      "waiting": {"tp4-ring": "Only a pre-release build has been measured. Its numbers wait for the release."}
+    },
+    {
+      "id": "ds41-fast",
+      "name": "ds41-fast",
+      "slot": 2,
+      "url": "https://github.com/knapcio/ds41-fast",
+      "releases": "knapcio/ds41-fast",
+      "current": {
+        "version": "v0.19.0",
+        "published": "2026-12-25",
+        "url": "https://github.com/knapcio/ds41-fast/releases/tag/v0.19.0",
+        "checked": "2026-12-27"
+      },
+      "sparks": "1 to 4",
+      "runs_on": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Model's own layout",
+      "evidence": "Layer test against DeepSeek’s code; prompt score. Its authors list one difference: index scores are ranked in FP32, not BF16"
+    },
+    {
+      "id": "sparkseek",
+      "name": "SparkSeek",
+      "slot": 3,
+      "url": "https://github.com/Enntity/sparkseek",
+      "releases": "Enntity/sparkseek",
+      "current": {
+        "version": "v0.7.1",
+        "published": "2026-12-26",
+        "url": "https://github.com/Enntity/sparkseek/releases/tag/v0.7.1",
+        "checked": "2026-12-27"
+      },
+      "sparks": "3 or 4",
+      "runs_on": [
+        3,
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Model's own layout",
+      "evidence": "Prompt score; reviewed on SparkModelBench"
+    },
+    {
+      "id": "miaai",
+      "name": "MiaAI dsgb10",
+      "slot": 4,
+      "url": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks",
+      "current": {
+        "version": "v1.9.1",
+        "published": "2026-12-24",
+        "url": "https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks/commit/42bba0ee5",
+        "checked": "2026-12-27"
+      },
+      "sparks": "3 or 4",
+      "runs_on": [
+        3,
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Model's own layout",
+      "evidence": "Its default settings (OEA off); no prompt score, because this version has no route for it"
+    },
+    {
+      "id": "aldrise",
+      "name": "ALDRISE DSV41",
+      "slot": 5,
+      "url": "https://github.com/Aldrise/aldrise-dsv41-spark",
+      "releases": "Aldrise/aldrise-dsv41-spark",
+      "current": {
+        "version": "v2.0.1",
+        "published": "2026-12-23",
+        "url": "https://github.com/Aldrise/aldrise-dsv41-spark/releases/tag/v2.0.1",
+        "checked": "2026-12-27"
+      },
+      "sparks": "3 or 4",
+      "runs_on": [
+        3,
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Model's own layout",
+      "evidence": "Its strict native preset; prompt score"
+    },
+    {
+      "id": "flare",
+      "name": "Flare",
+      "slot": 6,
+      "url": "https://github.com/NVIDIA/hyperflare-inference",
+      "releases": "NVIDIA/hyperflare-inference",
+      "current": {
+        "version": "v0.7.11",
+        "published": "2026-12-24",
+        "url": "https://github.com/NVIDIA/hyperflare-inference/releases/tag/v0.7.11",
+        "checked": "2026-12-27"
+      },
+      "sparks": "3 or 4",
+      "runs_on": [
+        3,
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values, repacked",
+      "kv": "Model's own layout",
+      "evidence": "Reviewed on SparkModelBench at v0.7.5"
+    },
+    {
+      "id": "dgpp",
+      "name": "DGPP",
+      "slot": 7,
+      "url": "https://github.com/HawkBearPig/dgpp",
+      "releases": "HawkBearPig/dgpp",
+      "current": {
+        "version": "v0.4.17",
+        "published": "2026-12-27",
+        "url": "https://github.com/HawkBearPig/dgpp/releases/tag/v0.4.17",
+        "checked": "2026-12-27"
+      },
+      "sparks": "4",
+      "runs_on": [
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Not checked yet",
+      "evidence": "Its model card; not checked by us yet",
+      "waiting": {"tp4-ring": "Its first release for Sparks in a ring without a switch came out on 27 December."}
+    },
+    {
+      "id": "pico",
+      "name": "Bonelli Pico",
+      "slot": 8,
+      "url": "https://github.com/bonellisystems/DeepSeek-V4.1-1214-Flash-Pico-4x-DGX-Spark",
+      "releases": "bonellisystems/DeepSeek-V4.1-1214-Flash-Pico-4x-DGX-Spark",
+      "current": {
+        "version": "wave5",
+        "published": "2026-12-21",
+        "url": "https://github.com/bonellisystems/DeepSeek-V4.1-1214-Flash-Pico-4x-DGX-Spark/releases/tag/wave5",
+        "checked": "2026-12-27"
+      },
+      "sparks": "4",
+      "runs_on": [
+        4
+      ],
+      "weights": "Published FP8 and MXFP4 values",
+      "kv": "Model's own layout",
+      "evidence": "Pure FP8 mode only; reviewed on SparkModelBench"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "TensorFold",
+      "reason": "Serves the 1214 weights only behind a preview switch, until its arithmetic check is finished."
+    },
+    {
+      "name": "Flux Engine",
+      "reason": "Reads the 1214 weights on its main branch, but no release has it yet."
+    },
+    {
+      "name": "Quantized or shortcut builds",
+      "reason": "ALDRISE Quant, ArcFlash, BeastLlama, Pico’s speed mode and others change the weights or the arithmetic, so their speed is not comparable here."
+    }
+  ]
+}

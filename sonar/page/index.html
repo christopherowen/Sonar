@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonar: DeepSeek engines on DGX Spark</title>
+<meta name="description" content="Engines that serve DeepSeek's published weights with DeepSeek's own arithmetic, measured on the same DGX Sparks.">
+<style>/*SONAR:STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="brand"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="19" r="2.2" fill="currentColor"/><path d="M5 12.5A6.500 6.500 0 0 1 11.500 19M5 7.500A11.500 11.500 0 0 1 16.500 19M5 2.500A16.500 16.500 0 0 1 21.500 19" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg>Sonar</p>
+    <h1 id="title"></h1>
+    <p class="lede">Engines that serve DeepSeek’s published weights with DeepSeek’s own arithmetic, measured on the same machines.</p>
+    <p class="banner" id="private" hidden>Private preview. It shows a pre-release build, so please don’t publish or share it.</p>
+  </div>
+</header>
+<main class="wrap">
+  <nav class="shapes" id="shapes" aria-label="Number of Sparks and cabling"></nav>
+  <section aria-labelledby="engines-h">
+    <h2 id="engines-h">Engines and versions</h2>
+    <p id="engines-sub"></p>
+    <div class="scroll" id="engines"></div>
+  </section>
+  <section aria-labelledby="results-h">
+    <h2 id="results-h">Results</h2>
+    <p id="lineup-sub"></p>
+    <div class="controls" id="controls"></div>
+    <div id="charts"></div>
+  </section>
+  <section aria-labelledby="passes-h">
+    <h2 id="passes-h">Inside one forward pass</h2>
+    <p id="passes-sub"></p>
+    <div class="controls" id="passes-controls"></div>
+    <div id="passes"></div>
+  </section>
+  <section aria-labelledby="rules-h">
+    <h2 id="rules-h">What counts as the same model</h2>
+    <ul id="rules"></ul>
+    <h3>Left out</h3>
+    <dl id="excluded"></dl>
+  </section>
+  <section aria-labelledby="notes-h" id="notes-part">
+    <h2 id="notes-h">Before you compare</h2>
+    <ul id="notes"></ul>
+    <details id="tests"></details>
+  </section>
+</main>
+<footer class="wrap" id="foot"></footer>
+<div id="tip" role="status" hidden></div>
+<script>window.SONAR = /*SONAR:DATA*/;</script>
+<script>/*SONAR:SCRIPT*/</script>
+</body>
+</html>

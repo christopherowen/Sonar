@@ -5,6 +5,9 @@
   steps, as it does under real traffic.
 - ``poisson``: requests arrive as a Poisson process at a fixed rate whatever the server
   does (open loop); queueing shows up as latency.
+  ``long_share`` of the arrivals carry a new document of about ``long_tokens`` tokens before
+  their question, so short requests meet long prompts as they do in shared use. Which
+  arrivals those are, and their text, follow from the seed.
 - ``burst``: N requests at once and nothing else, the old distinct-stream shape, kept for
   comparison with earlier numbers.
 
@@ -33,7 +36,7 @@ from dataclasses import asdict, dataclass
 import json
 import urllib.request
 
-from . import client, prom
+from . import chat, client, prom
 from . import prompts as prompt_sets
 
 
@@ -50,9 +53,25 @@ class Load:
     seed: int = 0
     max_inflight: int = 512       # poisson safety cap; arrivals past it are counted, not sent
     context_tokens: int = 0       # closed: each stream's cached document before every question
+    long_share: float = 0.0       # poisson: the share of arrivals that carry a new document
+    long_tokens: int = 24576      # poisson: about how long that document is
 
     def describe(self) -> dict:
-        return asdict(self)
+        """The settings, without the long arrivals' when there are none (so a run compares
+        with one recorded before they existed)."""
+        return {key: value for key, value in asdict(self).items()
+                if self.long_share or key not in ("long_share", "long_tokens")}
+
+
+def schedule(load: Load) -> list[tuple[float, bool]]:
+    """Every arrival of a Poisson run: seconds after the start, and whether it is long."""
+    gaps, kinds = random.Random(load.seed + 1), random.Random(load.seed + 2)
+    out, moment = [], 0.0
+    while True:
+        moment += gaps.expovariate(load.rate)
+        if moment >= load.warmup_s + load.duration_s:
+            return out
+        out.append((moment, kinds.random() < load.long_share))
 
 
 def payload(model: str, prompt: dict, load: Load, *, vllm: bool, extra_body: dict,
@@ -140,16 +159,31 @@ def run(base_url: str, model: str, prompts: list[dict], load: Load, *, vllm: boo
             log(f"sonar: document {doc['slot'] + 1}/{len(docs)} "
                 f"({doc['tokens'] or load.context_tokens} tokens) primed in {doc['prime_s']:.0f} s")
 
-    def send(slot: int) -> None:
-        index = next(counter)
+    if load.long_share and load.mode != "poisson":
+        raise ValueError("long_share needs poisson mode")
+    arrivals = schedule(load) if load.mode == "poisson" else []
+    # Written before the clock starts, so that no arrival waits for its text.
+    long_texts = {index: ("" if vllm else chat.fresh() + "\n")
+                  + prompt_sets.source_text(load.long_tokens, load.seed * 100000 + 50000 + index)
+                  for index, (_, long) in enumerate(arrivals) if long}
+
+    def send(slot: int, index: int | None = None, scheduled: float | None = None) -> dict:
+        index = next(counter) if index is None else index
         prompt = order[index % len(order)]
         doc = docs[slot] if docs else None
+        if index in long_texts:
+            doc = {"text": long_texts[index], "salt": None}
         body = payload(model, prompt, load, vllm=vllm, extra_body=extra_body,
                        document=doc["text"] if doc else None, salt=doc["salt"] if doc else None)
         record = client.stream_chat(base_url, body, continuous_usage=vllm, timeout=timeout, clock=clock)
         record.update(prompt_id=prompt["id"], slot=slot, index=index)
+        if scheduled is not None:
+            record["late_s"] = record["sent"] - scheduled
+        if index in long_texts:
+            record.update(prompt_id="long:" + prompt["id"], long=True)
         with lock:
             records.append(record)
+        return record
 
     documents_meta = [{key: doc[key] for key in ("slot", "tokens", "prime_s", "prime_error")} for doc in docs]
     fences = {"times": [clock()], "scrapes": [prom.scrape(base_url, metrics)]}
@@ -194,25 +228,21 @@ def run(base_url: str, model: str, prompts: list[dict], load: Load, *, vllm: boo
     if load.mode == "closed":
         def worker(slot: int) -> None:
             while clock() < w1:
-                send(slot)
+                if send(slot)["error"]:  # a client that asked again at once would drown a server that is full
+                    _sleep_until(min(clock() + 1.0, w1), clock)
         workers = [threading.Thread(target=worker, args=(slot,), daemon=True)
                    for slot in range(load.concurrency)]
         for thread in workers:
             thread.start()
     elif load.mode == "poisson":
-        arrivals = random.Random(load.seed + 1)
-        moment = start
-        while True:
-            moment += arrivals.expovariate(load.rate)
-            if moment >= w1:
-                break
-            _sleep_until(moment, clock)
+        for index, (offset, _) in enumerate(arrivals):
+            _sleep_until(start + offset, clock)
             with lock:
                 inflight = sum(1 for thread in workers if thread.is_alive())
             if inflight >= load.max_inflight:
                 rejected[0] += 1
                 continue
-            thread = threading.Thread(target=send, args=(len(workers),), daemon=True)
+            thread = threading.Thread(target=send, args=(len(workers), index, start + offset), daemon=True)
             thread.start()
             workers.append(thread)
     else:

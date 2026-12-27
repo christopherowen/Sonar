@@ -11,7 +11,7 @@ build: the median of the ratios with an exact interval over requests."""
 
 import math
 
-from . import prom, stats
+from . import chat, prom, stats
 from .client import tokens_at
 
 TABLE_COLUMNS = ("index", "prompt", "slot", "sent", "first", "last", "end", "prompt_tokens",
@@ -227,15 +227,24 @@ def spec_decomposition(base_summary: dict, candidate_summary: dict) -> dict | No
     return out
 
 
-def summarize(raw: dict, *, slo_ttft_s: float | None = None, slo_tpot_ms: float | None = None) -> dict:
+def turned_away(records: list[dict]) -> int:
+    """How many requests a full server refused. One that is full answers others afterwards; one
+    that broke does not, and has turned nobody away."""
+    refused = [r["end"] for r in records if chat.turned_away(r["error"])]
+    return len(refused) if any(r["sent"] >= min(refused) and not r["error"] for r in records if refused) else 0
+
+
+def summarize(raw: dict, *, slo_ttft_s: float | None = None, slo_tpot_ms: float | None = None,
+              slo_long_ttft_s: float | None = None, slo_gap_ms: float | None = None) -> dict:
     records = raw["records"]
+    more = {"slo_long_ttft_s": slo_long_ttft_s, "slo_gap_ms": slo_gap_ms}
     failed = [r for r in records if r["error"]]
     summary: dict = {
         "requests": {"sent": len(records), "failed": len(failed), "rejected": raw.get("rejected", 0),
                      "approximate_token_times": sum(r["token_times"] == "approximate" for r in records)},
     }
     if failed:
-        summary["requests"]["first_error"] = failed[0]["error"]
+        summary["requests"] |= {"first_error": failed[0]["error"], "turned_away": turned_away(records)}
     summary["requests"]["foreign"] = _foreign(raw)
     if raw["window"] is None:  # burst
         events = [e for r in records for e in r["events"]]
@@ -246,7 +255,7 @@ def summarize(raw: dict, *, slo_ttft_s: float | None = None, slo_tpot_ms: float 
             summary["output_tps"] = {"n": 1, "mean": total / (last - first) if last > first else None}
         summary["server"] = prom.window(raw["scrapes"][0], raw["scrapes"][1],
                                         raw["scrape_times"][1] - raw["scrape_times"][0])
-        summary["latency"] = _latency(records, slo_ttft_s, slo_tpot_ms, None)
+        summary["latency"] = _latency(records, slo_ttft_s, slo_tpot_ms, None, **more)
         return summary
 
     w0, w1 = raw["window"]
@@ -273,7 +282,10 @@ def summarize(raw: dict, *, slo_ttft_s: float | None = None, slo_tpot_ms: float 
     summary["requests"]["started_in_window"] = len(in_window)
     completed = [r for r in records if not r["error"] and w0 <= r["end"] < w1]
     summary["requests_per_s"] = len(completed) / (w1 - w0)
-    summary["latency"] = _latency(in_window, slo_ttft_s, slo_tpot_ms, w1 - w0)
+    summary["latency"] = _latency(in_window, slo_ttft_s, slo_tpot_ms, w1 - w0, **more)
+    late = [r["late_s"] for r in records if r.get("late_s") is not None]
+    if late:  # a client that sends late hides the server's queue
+        summary["requests"]["sent_late_max_s"] = max(late)
     return summary
 
 
@@ -293,17 +305,57 @@ def _foreign(raw: dict) -> int | None:
     return max(0, round(finished - own))
 
 
-def _latency(records: list[dict], slo_ttft_s, slo_tpot_ms, seconds) -> dict:
+# A pause a reader notices.
+PAUSE_S = 0.5
+
+
+def _gaps(record: dict) -> list[float]:
+    """The waits between the pieces of text a client received. A piece can hold several
+    tokens, so these are not times per token."""
+    events = record["events"]
+    return [end - start for (start, _), (end, _) in zip(events, events[1:])]
+
+
+def fairness(rates: list[float]) -> float | None:
+    """Jain's index of the requests' writing speeds: 1 when all are equal, 1/n when one of n
+    gets everything."""
+    return sum(rates) ** 2 / (len(rates) * sum(rate * rate for rate in rates)) if rates else None
+
+
+def changed_outcomes(entries: list[tuple], same: str) -> str:
+    """A note naming each (label, base outcome, candidate outcome) that changed, or ``same``."""
+    return "; ".join(f"{label}: {a} -> {b}" for label, a, b in entries if a != b) or same
+
+
+def _pauses(ok: list[dict]) -> dict:
+    by_request = [_gaps(r) for r in ok]
+    gaps = [gap for own in by_request for gap in own]
+    return {"gap_s": stats.percentiles(gaps, (50, 95, 99)), "max_s": max(gaps, default=None),
+            "long_pause_s": PAUSE_S,
+            "long_pause_share": sum(max(own, default=0.0) > PAUSE_S for own in by_request) / len(ok) if ok else None}
+
+
+def _latency(records: list[dict], slo_ttft_s, slo_tpot_ms, seconds, *, slo_long_ttft_s=None,
+             slo_gap_ms=None) -> dict:
     ok = [r for r in records if not r["error"] and r["first"] is not None]
     ttft = [r["first"] - r["sent"] for r in ok]
     tpot_ms = [1000 * (r["end"] - r["first"]) / (r["completion_tokens"] - 1)
                for r in ok if (r["completion_tokens"] or 0) > 1 and r["end"] > r["first"]]
     out = {"ttft_s": stats.percentiles(ttft), "tpot_ms": stats.percentiles(tpot_ms),
            "per_user_tps": stats.percentiles([1000 / t for t in tpot_ms if t > 0]),
-           "e2e_s": stats.percentiles([r["end"] - r["sent"] for r in ok])}
-    if slo_ttft_s is not None or slo_tpot_ms is not None:
+           "e2e_s": stats.percentiles([r["end"] - r["sent"] for r in ok]), "pauses": _pauses(ok),
+           "fairness": fairness([1 / t for t in tpot_ms if t > 0])}
+    if any(r.get("long") for r in records):
+        for name, wanted in (("short", False), ("long", True)):
+            mine = [r for r in records if bool(r.get("long")) == wanted]
+            out[name] = {"requests": len(mine), "ttft_s": stats.percentiles(
+                [r["first"] - r["sent"] for r in ok if bool(r.get("long")) == wanted], (50, 95, 99))}
+    if any(limit is not None for limit in (slo_ttft_s, slo_tpot_ms, slo_long_ttft_s, slo_gap_ms)):
         def meets(r: dict) -> bool:
-            if slo_ttft_s is not None and r["first"] - r["sent"] > slo_ttft_s:
+            limit = slo_long_ttft_s if r.get("long") and slo_long_ttft_s is not None else slo_ttft_s
+            if limit is not None and r["first"] - r["sent"] > limit:
+                return False
+            if slo_gap_ms is not None and 1000 * (stats.percentiles(_gaps(r)).get("p99") or 0) > slo_gap_ms:
                 return False
             tokens = r["completion_tokens"] or 0
             if slo_tpot_ms is not None and tokens > 1:
@@ -311,6 +363,8 @@ def _latency(records: list[dict], slo_ttft_s, slo_tpot_ms, seconds) -> dict:
             return True
         good = sum(meets(r) for r in ok)
         out["slo"] = {"ttft_s": slo_ttft_s, "tpot_ms": slo_tpot_ms,
+                      **({"long_ttft_s": slo_long_ttft_s} if slo_long_ttft_s is not None else {}),
+                      **({"gap_ms": slo_gap_ms} if slo_gap_ms is not None else {}),
                       "attainment_pct": 100 * good / len(records) if records else None,
                       "goodput_rps": good / seconds if seconds else None}
     return out
@@ -330,7 +384,7 @@ COMPARED = (
     ("goodput req/s", ("latency", "slo", "goodput_rps"), True),
 )
 WORKLOAD_KEYS = ("mode", "concurrency", "rate", "warmup_s", "duration_s", "batches",
-                 "max_tokens", "fixed_length", "seed", "context_tokens")
+                 "max_tokens", "fixed_length", "seed", "context_tokens", "long_share", "long_tokens")
 
 
 def _get(tree: dict, path: tuple):
@@ -404,6 +458,27 @@ def compare(base: dict, candidate: dict, *, tolerance_pct: float = 3.0) -> dict:
     if decomp is not None:
         result["spec_decomposition"] = decomp
     return result
+
+
+def sampled_rows(entries: list[tuple], tolerance_pct: float) -> list[dict]:
+    """Comparison rows from (label, base samples, candidate samples, higher is better): Welch
+    where both sides repeat, else the two values against the tolerance."""
+    rows = []
+    for label, base, candidate, higher in entries:
+        base, candidate = ([v for v in side if v is not None] for side in (base, candidate))
+        if not base or not candidate or not sum(base):
+            continue
+        test = stats.welch(base, candidate)
+        a, b = sum(base) / len(base), sum(candidate) / len(candidate)
+        change, ci = (test["change_pct"], test["ci95_pct"]) if test else (100 * (b / a - 1), None)
+        rows.append({"metric": label, "base": a, "candidate": b, "change_pct": change, "ci95_pct": ci,
+                     "verdict": stats.verdict(change, ci, higher, tolerance_pct)})
+    return rows
+
+
+def changed_workload(base: dict, candidate: dict) -> list[str]:
+    a, b = base["workload"], candidate["workload"]
+    return [f"workload {key}: {a.get(key)} vs {b.get(key)}" for key in sorted(set(a) | set(b)) if a.get(key) != b.get(key)]
 
 
 def _batch_samples(run: dict, path: tuple) -> list[float] | None:

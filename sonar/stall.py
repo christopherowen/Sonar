@@ -27,17 +27,32 @@ that many seconds after the document: their time to first token is what a new
 conversation waits while a long prompt prefills. Only probes sent before the document's
 first token count. Leave them free slots: streams + 1 + the probes in flight must not
 exceed the server's ``--max-num-seqs``, or the probes measure slot queueing instead.
+
+``control`` first sends as many probes at the same offsets with no document, on the same
+streams: what a short request costs, and what it does to the streams, when no long prompt
+is being read. The decode baseline then ends where the control begins.
+
+Without the vLLM adapter the document and the probes are plain chat, sized and checked as
+the prefill step's are: a server that refuses the document, cuts it short or says it had it
+cached fails the repeat, since its streams then ran alone. No request can be made to run to
+its budget, so the streams are asked for a list too long to finish, the warm-up starts once
+all of them are writing, and a repeat needs at least one stream that decoded across the
+whole prefill; ``covering`` says how many did.
 """
 import threading
 import time
 import uuid
 
-from . import client, prefill, prom, prompts, stats
+from . import chat, client, prefill, prom, prompts, stats
 
 SCHEMA = "sonar-stall/1"
 # A gap this many times the baseline step's median is a step a prefill chunk held up.
 LONG_GAP_FACTOR = 2.0
 STEP_HISTOGRAM = "vllm:iteration_tokens_total"
+# A reply that outlasts the measurement on a server that cannot be told to ignore its end.
+ENDLESS = ("Write a numbered list of 2,000 facts about {topic}, one full sentence each. Start at 1 and write "
+           "out every item in order. Do not summarize, skip ahead or stop early.")
+START_TIMEOUT_S = 120.0
 
 
 def split_gaps(events: list, sent: float, first: float) -> tuple[list[float], list[float]]:
@@ -102,69 +117,112 @@ def long_share(during: list[float], baseline: float | None) -> float | None:
 
 
 def stream_body(model: str, text: str, max_tokens: int, vllm: bool, extra_body: dict) -> dict:
-    body = {"model": model, "messages": [{"role": "user", "content": text}],
-            "max_tokens": max_tokens, "temperature": 0}
-    if vllm:
-        body.update(cache_salt=uuid.uuid4().hex, ignore_eos=True, min_tokens=max_tokens)
-    body.update(extra_body)
-    return body
+    if not vllm:
+        return chat.body(model, chat.prompt("", text), max_tokens, extra_body)
+    return {"model": model, "messages": [{"role": "user", "content": text}], "max_tokens": max_tokens,
+            "temperature": 0, "cache_salt": uuid.uuid4().hex, "ignore_eos": True, "min_tokens": max_tokens,
+            **extra_body}
 
 
-def probe_body(model: str, text: str, max_tokens: int, vllm: bool, extra_body: dict) -> dict:
-    body = {"model": model, "messages": [{"role": "user", "content": f"{text}\n\n{prefill.QUESTION}"}],
-            "max_tokens": max_tokens, "temperature": 0}
-    if vllm:
-        body["cache_salt"] = uuid.uuid4().hex
-    body.update(extra_body)
-    return body
+class Probes:
+    """Short cold requests sent at fixed offsets from ``begin``, each on its own thread."""
+
+    def __init__(self, requests: prefill.Requests, offsets: tuple, tokens: int, max_tokens: int, seed: int, sleep):
+        self.requests, self.offsets, self.sleep = requests, offsets, sleep
+        self.built = [requests.build(tokens, seed + i, max_tokens) for i in range(len(offsets))]
+        self.records: list[dict | None] = [None] * len(offsets)
+        self.threads: list[threading.Thread] = []
+
+    def _send(self, i: int) -> None:
+        self.sleep(self.offsets[i])
+        self.records[i] = self.requests.send(self.built[i])
+
+    def begin(self) -> None:
+        self.threads = [threading.Thread(target=self._send, args=(i,), daemon=True) for i in range(len(self.offsets))]
+        for thread in self.threads:
+            thread.start()
+
+    def finish(self) -> None:
+        for thread in self.threads:
+            thread.join()
+
+    def rows(self, until: float | None) -> list[dict]:
+        """Each probe's time to first token, and whether it was sent before ``until``."""
+        rows = []
+        for offset, record in zip(self.offsets, self.records):
+            record = record or {}
+            sent, first = record.get("sent"), record.get("first")
+            rows.append({"offset_s": offset, "ttft_s": first - sent if sent is not None and first is not None else None,
+                         "during": until is not None and sent is not None and sent < until,
+                         "error": record.get("error")})
+        return rows
+
+
+def _failed(rows: list[dict]) -> bool:
+    return any(row["error"] or row["ttft_s"] is None for row in rows)
+
+
+def _ttfts(rows: list[dict]) -> list[float]:
+    return [row["ttft_s"] for row in rows if row["during"] and row["ttft_s"] is not None]
 
 
 def measure(base_url: str, model: str, size: int, seed: int, texts: list[str], *, max_tokens: int,
             warmup_s: float, tail_s: float, vllm: bool, extra_body: dict, probes: tuple = (),
-            probe_tokens: int = 500, probe_max_tokens: int = 64, sleep=time.sleep) -> dict:
+            probe_tokens: int = 500, probe_max_tokens: int = 64, control: bool = False,
+            requests: prefill.Requests | None = None, sleep=time.sleep) -> dict:
     """One prefill of ``size`` tokens under ``len(texts)`` decoding streams, with short
-    probes sent ``probes`` seconds after it."""
-    document, counted = prefill.document(base_url, model, size, seed, vllm)
-    probe_texts = [prefill.document(base_url, model, probe_tokens, seed * 100 + 1 + i, vllm)[0]
-                   for i in range(len(probes))]
+    probes sent ``probes`` seconds after it (and, with ``control``, the same probes before it)."""
+    requests = requests or prefill.Requests(base_url, model, vllm=vllm, extra_body=extra_body)
+    try:
+        document = requests.build(size, seed)
+        asked = Probes(requests, probes, probe_tokens, probe_max_tokens, seed * 100 + 1, sleep)
+        quiet = Probes(requests, probes if control else (), probe_tokens, probe_max_tokens, seed * 100 + 51, sleep)
+    except chat.ChatError as error:
+        return _refused(size, len(texts), f"sizing the prompts: {error}")
     stream_bodies = [stream_body(model, text, max_tokens, vllm, extra_body) for text in texts]
-    probe_bodies = [probe_body(model, text, probe_max_tokens, vllm, extra_body) for text in probe_texts]
-    doc_body = probe_body(model, document, 1, vllm, extra_body)
     stop = threading.Event()
+    writing = threading.Semaphore(0)
     records: list[dict | None] = [None] * len(texts)
-    probe_records: list[dict | None] = [None] * len(probes)
 
     def decode(i: int) -> None:
-        records[i] = client.stream_chat(base_url, stream_bodies[i], continuous_usage=vllm, stop=stop)
-
-    def probe(i: int) -> None:
-        sleep(probes[i])
-        probe_records[i] = client.stream_chat(base_url, probe_bodies[i], continuous_usage=vllm)
+        records[i] = client.stream_chat(base_url, stream_bodies[i], continuous_usage=vllm, stop=stop,
+                                        on_first=writing.release)
 
     threads = [threading.Thread(target=decode, args=(i,), daemon=True) for i in range(len(texts))]
     for thread in threads:
         thread.start()
+    if not vllm:
+        deadline = time.monotonic() + START_TIMEOUT_S
+        for _ in texts:  # a server that cannot run them all at once would keep us here
+            if not writing.acquire(timeout=max(0.0, deadline - time.monotonic())):
+                break
     sleep(warmup_s)
-    probers = [threading.Thread(target=probe, args=(i,), daemon=True) for i in range(len(probes))]
-    for thread in probers:
-        thread.start()
+    quiet_from = time.monotonic()
+    quiet.begin()
+    quiet.finish()
+    quiet_to = time.monotonic()
+    if control:
+        sleep(tail_s)  # a pause the control caused ends before the document can add to it
+    asked.begin()
     scraped = prom.fetch(base_url) if vllm else None
-    record = client.stream_chat(base_url, doc_body, continuous_usage=vllm, timeout=max(900.0, size / 500))
+    record = requests.send(document, timeout=max(900.0, size / 500))
     engine = engine_window(scraped, prom.fetch(base_url) if scraped is not None else None)
     sleep(tail_s)
     stop.set()
     for thread in threads:
         thread.join()
-    for thread in probers:
-        thread.join()
+    asked.finish()
     sent, first = record["sent"], record["first"]
-    before, by_stream, covering = [], {}, 0
+    before, control_gaps, by_stream, covering = [], [], {}, 0
     for index, stream in enumerate(records):
         events = (stream or {}).get("events") or []
         if first is None or not events or events[0][0] >= sent or events[-1][0] < first:
             continue
         covering += 1
-        by_stream[index] = overlapping(events, sent, first, before)
+        if control:
+            # A gap still open when the document was sent counts only up to then.
+            control_gaps += [min(length, sent - start) for start, length in overlapping(events, quiet_from, quiet_to, before)]
+        by_stream[index] = overlapping(events, sent, first, None if control else before)
     before_s = stats.percentiles(before)
     during, gaps, admitted = [], [], []
     for index, stream_gaps in by_stream.items():
@@ -175,37 +233,51 @@ def measure(base_url: str, model: str, size: int, seed: int, texts: list[str], *
             gaps.append([index, round(start - sent, 4), round(length, 4), k < waited])
             if k >= waited:
                 during.append(length)
-    tokens = record["prompt_tokens"] or counted
+    tokens = record["prompt_tokens"] or document["counted"]
     ttft = first - sent if first is not None else None
     error = record["error"]
-    if error is None and covering < len(texts):
+    if error is None and covering < (len(texts) if vllm else 1):
         error = f"{len(texts) - covering} of {len(texts)} streams did not decode across the prefill"
-    probe_rows = []
-    for offset, probe_record in zip(probes, probe_records):
-        probe_record = probe_record or {}
-        p_sent, p_first = probe_record.get("sent"), probe_record.get("first")
-        probe_rows.append({"offset_s": offset,
-                           "ttft_s": p_first - p_sent if p_sent is not None and p_first is not None else None,
-                           "during": first is not None and p_sent is not None and p_sent < first,
-                           "error": probe_record.get("error")})
-    if error is None and any(row["error"] or row["ttft_s"] is None for row in probe_rows):
+    probe_rows, quiet_rows = asked.rows(first), quiet.rows(quiet_to)
+    if error is None and (_failed(probe_rows) or _failed(quiet_rows)):
         error = "a probe failed"
-    probe_ttfts = [row["ttft_s"] for row in probe_rows if row["during"] and row["ttft_s"] is not None]
-    return {"size": size, "prompt_tokens": tokens, "ttft_s": ttft,
-            "tps": tokens / ttft if tokens and ttft else None, "streams": len(texts), "covering": covering,
-            "before_s": before_s, "during_s": stats.percentiles(during),
-            "long_share": long_share(during, before_s.get("p50")), "gaps": gaps, "engine": engine,
-            "admission_s": stats.percentiles(admitted).get("p50"),
-            "stall_s": max(during) if during else None, "probes": probe_rows,
-            "probe_ttft_s": stats.percentiles(probe_ttfts),
-            "probe_ttft_max_s": max(probe_ttfts) if probe_ttfts else None, "error": error}
+    probe_ttfts, quiet_ttfts = _ttfts(probe_rows), _ttfts(quiet_rows)
+    sample = {"size": size, "prompt_tokens": tokens, "cached_tokens": record.get("cached_tokens"), "ttft_s": ttft,
+              "tps": tokens / ttft if tokens and ttft else None, "streams": len(texts), "covering": covering,
+              "before_s": before_s, "during_s": stats.percentiles(during),
+              "long_share": long_share(during, before_s.get("p50")), "gaps": gaps, "engine": engine,
+              "admission_s": stats.percentiles(admitted).get("p50"),
+              "stall_s": max(during) if during else None, "probes": probe_rows,
+              "probe_ttft_s": stats.percentiles(probe_ttfts),
+              "probe_ttft_max_s": max(probe_ttfts) if probe_ttfts else None, "error": error}
+    if control:
+        sample |= {"control_s": stats.percentiles(control_gaps),
+                   "control_stall_s": max(control_gaps) if control_gaps else None, "control_probes": quiet_rows,
+                   "control_probe_ttft_s": stats.percentiles(quiet_ttfts),
+                   "control_probe_ttft_max_s": max(quiet_ttfts) if quiet_ttfts else None}
+    return sample
+
+
+def _refused(size: int, streams: int, error: str) -> dict:
+    """A repeat that never started."""
+    nothing = {"n": 0}
+    return {"size": size, "prompt_tokens": None, "cached_tokens": None, "ttft_s": None, "tps": None,
+            "streams": streams, "covering": 0, "before_s": nothing, "during_s": nothing, "long_share": None,
+            "gaps": [], "engine": None, "admission_s": None, "stall_s": None, "probes": [],
+            "probe_ttft_s": nothing, "probe_ttft_max_s": None, "error": error}
 
 
 def run(base_url: str, model: str, sizes: list[int], *, streams: int = 8, max_tokens: int = 16384,
         warmup_s: float = 20.0, tail_s: float = 2.0, repeats: int = 3, vllm: bool = True,
         extra_body: dict | None = None, probes: tuple = (), probe_tokens: int = 500,
-        probe_max_tokens: int = 64, log=lambda message: None, sleep=time.sleep) -> list[dict]:
+        probe_max_tokens: int = 64, control: bool = False, log=lambda message: None,
+        sleep=time.sleep) -> list[dict]:
+    if control and not probes:
+        raise ValueError("a control repeats the probes without the document, so it needs probes")
     pool = [p["text"] for p in prompts.default_prompts()]
+    if not vllm:
+        pool = [ENDLESS.format(topic=topic) for topic in prompts.TOPICS]
+    requests = prefill.Requests(base_url, model, vllm=vllm, extra_body=extra_body)
     samples = []
     for repeat in range(repeats):
         for index, size in enumerate(sizes):
@@ -214,7 +286,8 @@ def run(base_url: str, model: str, sizes: list[int], *, streams: int = 8, max_to
             sample = measure(base_url, model, size, 1000 * repeat + index, texts, max_tokens=max_tokens,
                              warmup_s=warmup_s, tail_s=tail_s, vllm=vllm, extra_body=extra_body or {},
                              probes=tuple(probes), probe_tokens=probe_tokens,
-                             probe_max_tokens=probe_max_tokens, sleep=sleep)
+                             probe_max_tokens=probe_max_tokens, control=control, requests=requests,
+                             sleep=sleep)
             sample["repeat"] = repeat
             samples.append(sample)
             log(f"sonar: stall {size} repeat {repeat + 1}/{repeats}: "
@@ -225,6 +298,9 @@ def run(base_url: str, model: str, sizes: list[int], *, streams: int = 8, max_to
                    f"(baseline {sample['before_s'].get('p50', float('nan')):.3f} s)"
                    + engine_note(sample)
                    + (f", probe TTFT p50 {sample['probe_ttft_s']['p50']:.2f} s" if sample["probe_ttft_s"]["n"] else "")
+                   + (f" ({sample['control_probe_ttft_s']['p50']:.2f} s without the document)" if control else "")
+                   + (f", {sample['covering']} of {streams} streams decoded throughout"
+                      if sample["covering"] < streams else "")
                    if sample["error"] is None else f"failed ({sample['error']})"))
     return samples
 
@@ -243,7 +319,12 @@ def summarize(samples: list[dict]) -> list[dict]:
                   "tps": [s["tps"] for s in ok],
                   "probe_ttft_p50_s": [s["probe_ttft_s"]["p50"] for s in ok if s.get("probe_ttft_s", {}).get("n")],
                   "probe_ttft_max_s": [s["probe_ttft_max_s"] for s in ok if s.get("probe_ttft_max_s") is not None]}
+        if any("control_s" in s for s in ok):
+            series |= {"control_stall_s": [s["control_stall_s"] for s in ok if s.get("control_stall_s") is not None],
+                       "control_probe_ttft_p50_s": [s["control_probe_ttft_s"]["p50"] for s in ok
+                                                    if s.get("control_probe_ttft_s", {}).get("n")]}
         rows.append({"size": size, "prompt_tokens": ok[0]["prompt_tokens"] if ok else None,
+                     "covering": min((s["covering"] for s in ok), default=0),
                      **{name: stats.describe(values) for name, values in series.items()},
                      "samples": {name: [round(v, 5) for v in values] for name, values in series.items()},
                      "failed": sum(1 for s in samples if s["size"] == size and s["error"] is not None)})

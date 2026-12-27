@@ -1,0 +1,658 @@
+"""The engine page: a static web page that sets engines serving one model side by side.
+
+``sonar site build`` writes one self-contained HTML file from data kept beside it:
+
+- ``engines.json``: the engines that qualify, why, and each one's current version;
+- ``lineups/ID/lineup.json``: one session's conditions (hardware, client, date), and
+- ``lineups/ID/ENGINE.json``: what one engine measured in that session;
+- ``traces/*.json``: one forward pass of an engine on every Spark (``sonar trace``).
+
+A chart only ever draws one line-up, so every point on it shares the hardware, the client
+and the prompts. A record measured on an unreleased build (``released`` false) is left out
+unless the page is built with ``--private``. ``sonar site versions`` refreshes the current
+versions from GitHub; ``sonar site import`` makes a record from Sonar's own suite runs
+(``site/suite.json``) or from a SparkModelBench Protocol 5 result.
+"""
+
+import argparse
+import base64
+import datetime
+import gzip
+import hashlib
+import json
+import math
+import os
+import re
+import statistics
+import sys
+import urllib.request
+from pathlib import Path
+
+from . import inside, trace as passes, versions
+
+ENGINES = "sonar-site-engines/1"
+LINEUP = "sonar-site-lineup/1"
+RECORD = "sonar-site-record/1"
+TRACE = passes.SCHEMA
+PAGE = Path(__file__).resolve().parent / "page"
+SLOTS = 8  # the categorical palette's length: an engine keeps its colour, so no ninth
+PROTOCOL5 = ("burst", "decode", "prefill", "arrivals", "returning", "nll", "api")
+# What each part of the page answers, and the tests that answer it (from both kinds of session).
+CATEGORIES = (
+    ("correctness", "Correctness", "Does it compute the model faithfully?", ("nll", "score", "repeat", "check")),
+    ("agents", "Agents and computer use", "Can it finish a job with tools and screens?", ("agents", "computer")),
+    ("pacing", "Pacing and smoothness", "Does text keep flowing while other requests arrive?", ("mixed", "interrupt", "arrivals")),
+    ("concurrency", "Concurrency and throughput", "How fast is it, for one person and for many?",
+     ("steady", "burst", "decode", "rewrite", "sessions")),
+    ("context", "Long prompts", "Can it read, search and remember very long prompts?", ("prefill", "recall", "returning")),
+    ("api", "API features", "Do the parts of the API that apps rely on work?", ("api",)),
+    ("energy", "Energy", "What does the speed cost in power?", ("energy",)),
+)
+# The setups the page keeps apart: how many Sparks, and how they are cabled.
+SHAPES = (("tp1", "TP1", 1, "One Spark"), ("tp2", "TP2", 2, "Two Sparks"),
+          ("tp3-triangle", "TP3-triangle", 3, "Three Sparks, each cabled to the other two"),
+          ("tp4-ring", "TP4-ring", 4, "Four Sparks cabled in a ring, without a switch"),
+          ("tp6-switched", "TP6-switched", 6, "Six Sparks on a switch"), ("tp8-switched", "TP8-switched", 8, "Eight Sparks on a switch"))
+METRICS = tuple(metric for _, _, _, metrics in CATEGORIES for metric in metrics)
+SUITE = tuple(metric for metric in METRICS if metric not in ("nll", "arrivals", "burst", "decode"))
+_ID = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
+_MARK = re.compile(r"/\*SONAR:(STYLE|DATA|SCRIPT)\*/")
+
+
+class SiteError(ValueError):
+    """The page's data is wrong; the message names the file and what to change."""
+
+
+def _read(path: Path, schema: str) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise SiteError(f"{path}: {error}") from error
+    try:
+        return versions.upgrade(value, schema)
+    except versions.VersionError as error:
+        raise SiteError(f"{path}: {error}") from error
+
+
+def _need(value: dict, keys: tuple, where) -> None:
+    missing = [key for key in keys if value.get(key) in (None, "")]
+    if missing:
+        raise SiteError(f"{where}: missing {', '.join(missing)}")
+
+
+def _numbers(value, where) -> None:
+    """Every number on the page is finite and not negative."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            _numbers(item, f"{where}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _numbers(item, f"{where}[{index}]")
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        if not math.isfinite(value) or value < 0:
+            raise SiteError(f"{where}: {value} is not a measurement")
+
+
+def step_test(result: dict, step: dict) -> str:
+    """Which test a suite's step was, settings and all: its version, and a short hash of what else
+    decides the figure. Two figures belong on one chart when these are the same."""
+    settings: dict = {"record": versions.test("record"), "command": step["command"], "args": step.get("args") or {}}
+    if step["command"] == "check":  # the check's own name and version are in the result; where it lies is not
+        settings["args"] = {key: value for key, value in settings["args"].items() if key != "file"}
+    if step["command"] == "score":  # its code passage comes from the client's own Python
+        settings["texts"] = {name: part["sha256"] for name, part in (result.get("parts") or {}).items()}
+    return f"{versions.of(result)} {hashlib.sha256(json.dumps(settings, sort_keys=True).encode()).hexdigest()[:8]}"
+
+
+def comparable(a: dict, b: dict) -> bool:
+    """Whether two records' figures for one metric answer the same question: they have a step in
+    common, and each such step was the same test. A step only one of them has does no harm."""
+    shared = a.keys() & b.keys()
+    return bool(shared) and all(a[step] == b[step] for step in shared)
+
+
+def settle(records: list[dict], date: str) -> None:
+    """Leave each metric with the records that can stand on one chart. Where records were measured
+    with different forms of a test, the form most of them share stays, or the newest of those."""
+    when = lambda record: max(record.get("started_utc") or [date])
+    for metric in {metric for record in records for metric in record["metrics"]}:
+        have = sorted((record for record in records if metric in record["metrics"]), key=when, reverse=True)
+        best: list[dict] = []
+        for first in have:
+            group = [first]
+            for record in have:
+                if record is not first and all(comparable(record["tests"][metric], other["tests"][metric]) for other in group):
+                    group.append(record)
+            if len(group) > len(best):
+                best = group
+        for record in have:
+            if not any(record is kept for kept in best):
+                del record["metrics"][metric]
+                record["missing"] = (record.get("missing") or {}) | {
+                    metric: "It was measured with another version of this test than the engines shown, so it can’t be compared."}
+
+
+def load_engines(root: Path) -> dict:
+    path = root / "engines.json"
+    registry = _read(path, ENGINES)
+    _need(registry, ("model", "rules", "engines"), path)
+    seen, slots = set(), set()
+    for engine in registry["engines"]:
+        _need(engine, ("id", "name", "url", "slot", "current", "evidence"), f"{path}: {engine.get('id')}")
+        if not _ID.match(engine["id"]) or engine["id"] in seen:
+            raise SiteError(f"{path}: engine id {engine['id']!r} is not a unique slug")
+        if engine["slot"] not in range(1, SLOTS + 1) or engine["slot"] in slots:
+            raise SiteError(f"{path}: {engine['id']}: slot {engine['slot']} is taken or not in 1-{SLOTS}")
+        _need(engine["current"], ("version", "checked"), f"{path}: {engine['id']}.current")
+        if not set(engine.get("runs_on") or ()) <= {count for _, _, count, _ in SHAPES} or not engine.get("runs_on"):
+            raise SiteError(f"{path}: {engine['id']}: runs_on lists the numbers of Sparks it runs on")
+        seen.add(engine["id"])
+        slots.add(engine["slot"])
+    return registry
+
+
+def load_lineups(root: Path, engine_ids: set, extra: Path | None = None) -> list[dict]:
+    """Every line-up with its records, newest first. ``extra`` is a second lineups folder
+    (records kept out of the repository) merged into the first by line-up id."""
+    lineups = []
+    for path in sorted((root / "lineups").glob("*/lineup.json")):
+        lineup = _read(path, LINEUP)
+        _need(lineup, ("title", "date", "shape", "hardware", "client", "runs", "source"), path)
+        if lineup["shape"] not in [shape for shape, *_ in SHAPES]:
+            raise SiteError(f"{path}: shape must be one of {', '.join(shape for shape, *_ in SHAPES)}")
+        lineup["id"] = path.parent.name
+        expected = lineup.setdefault("metrics", list(PROTOCOL5))
+        if set(expected) - set(METRICS):
+            raise SiteError(f"{path}: unknown metrics {', '.join(sorted(set(expected) - set(METRICS)))}")
+        folders = [path.parent] + ([extra / path.parent.name] if extra else [])
+        lineup["records"] = []
+        for file in (f for folder in folders for f in sorted(folder.glob("*.json")) if f.name != "lineup.json"):
+            record = _read(file, RECORD)
+            _need(record, ("engine", "version", "seats", "metrics", "tests"), file)
+            if record["engine"] not in engine_ids:
+                raise SiteError(f"{file}: engine {record['engine']!r} is not in engines.json")
+            if any(r["engine"] == record["engine"] for r in lineup["records"]):
+                raise SiteError(f"{file}: a second record of {record['engine']} in {lineup['id']}")
+            if not isinstance(record.get("released"), bool):
+                raise SiteError(f"{file}: say whether the build is released (true or false)")
+            unknown = set(record["metrics"]) | set(record.get("missing") or {})
+            if unknown - set(expected):
+                raise SiteError(f"{file}: unknown metrics {', '.join(sorted(unknown - set(expected)))}")
+            for metric in expected:
+                if metric not in unknown:
+                    raise SiteError(f"{file}: {metric} has neither a measurement nor a reason under 'missing'")
+            _numbers(record["metrics"], f"{file}: metrics")
+            unnamed = [metric for metric in record["metrics"] if not record["tests"].get(metric)]
+            if unnamed:
+                raise SiteError(f"{file}: 'tests' doesn't say which version of the test gave {', '.join(sorted(unnamed))}")
+            if len({r["power_scope"] for r in [*lineup["records"], record] if r.get("power_scope")}) > 1:
+                raise SiteError(f"{file}: measured with another kind of power reading than the rest of {lineup['id']}")
+            lineup["records"].append(record)
+        lineups.append(lineup)
+    return sorted(lineups, key=lambda item: (item["date"], item["id"]), reverse=True)
+
+
+def load_traces(root: Path, engine_ids: set, extra: Path | None = None) -> list[dict]:
+    """Every recorded pass. The kernels go into the page compressed: a prompt being read has
+    tens of thousands, and only the passes someone looks at are unpacked."""
+    sparks = {shape: count for shape, _, count, _ in SHAPES}
+    kernels = root / "traces" / "kernels.json"
+    lists = json.loads(kernels.read_text(encoding="utf-8")) if kernels.is_file() else {}
+    traces, seen = [], set()
+    for path in (file for folder in (root, extra) if folder for file in sorted((folder / "traces").glob("*.json")) if file.name != "kernels.json"):
+        trace = _read(path, TRACE)
+        _need(trace, ("engine", "version", "shape", "what", "names", "sparks", "length_us"), path)
+        if trace["engine"] not in engine_ids:
+            raise SiteError(f"{path}: engine {trace['engine']!r} is not in engines.json")
+        if versions.of(trace) != versions.test("trace") or trace.get("kernels_sha256") != passes.rules_digest(lists.get(trace["engine"]) or {}):
+            raise SiteError(f"{path}: cut by an older Sonar or sorted by an older traces/kernels.json; cut it again with sonar trace --from-raw")
+        if len(trace["sparks"]) != sparks.get(trace["shape"]):
+            raise SiteError(f"{path}: {len(trace['sparks'])} Sparks recorded on {trace['shape']}")
+        if not isinstance(trace.get("released"), bool):
+            raise SiteError(f"{path}: say whether the build is released (true or false)")
+        if any(name not in range(len(trace["names"])) or min(event) < 0
+               for spark in trace["sparks"] for event in spark["events"] for name in event[2:3]):
+            raise SiteError(f"{path}: an event has no name or a negative time")
+        kind = f"write-{trace['streams']}" if trace["what"] == "write" else f"read-{trace['tokens']}"
+        if (trace["shape"], trace["engine"], kind) in seen:
+            raise SiteError(f"{path}: a second {kind} pass of {trace['engine']} on {trace['shape']}")
+        seen.add((trace["shape"], trace["engine"], kind))
+        # A layer adds to a pass. One this Sonar can't read is left off, and the pass still stands.
+        trace["layers"] = [layer for layer in trace.get("layers") or [] if layer.get("layer") == inside.LAYER]
+        if any(len(event) > 4 and event[4] not in range(len(trace["layers"][0]["kernels"]))
+               for spark in trace["sparks"] for event in spark["events"] if trace["layers"]):
+            raise SiteError(f"{path}: an event points at a kernel its layer doesn't have")
+        packed = gzip.compress(json.dumps({key: trace.pop(key) for key in ("names", "sparks", "phases", "layers") if key in trace},
+                                          separators=(",", ":")).encode(), mtime=0)
+        traces.append({key: value for key, value in trace.items() if key not in ("schema", "tool", "kernels_sha256")}
+                      | {"kind": kind, "kernels": base64.b64encode(packed).decode()})
+    return sorted(traces, key=lambda trace: (trace["what"] != "write", trace.get("streams") or trace.get("tokens")))
+
+
+def _same_version(a: str, b: str) -> bool:
+    return a.strip().lower().lstrip("v") == b.strip().lower().lstrip("v")
+
+
+def assemble(root: Path, *, private: bool = False, extra: Path | None = None) -> dict:
+    """What the page draws: the registry, the line-ups, and each engine's state in each."""
+    registry = load_engines(root)
+    lineups = load_lineups(root, {engine["id"] for engine in registry["engines"]}, extra)
+    traces = load_traces(root, {engine["id"] for engine in registry["engines"]}, extra)
+    held = [trace["engine"] for trace in traces if not (private or trace["released"])]
+    for lineup in lineups:
+        kept = [r for r in lineup["records"] if private or r["released"]]
+        held += [r["engine"] for r in lineup["records"] if r not in kept]
+        lineup["records"] = kept
+        settle(kept, lineup["date"])
+    for engine in registry["engines"]:
+        engine["on"] = {}
+        for shape, _, sparks, _ in SHAPES:
+            measured = [(lineup, record) for lineup in lineups for record in lineup["records"]
+                        if lineup["shape"] == shape and record["engine"] == engine["id"]]
+            if not measured:
+                engine["on"][shape] = {"state": "unmeasured" if sparks in engine["runs_on"] else "unsupported"}
+                continue
+            lineup, record = measured[0]
+            engine["on"][shape] = {"version": record["version"], "lineup": lineup["id"], "date": lineup["date"], "state": (
+                "unreleased" if not record["released"] else
+                "current" if _same_version(record["version"], engine["current"]["version"]) else "behind")}
+    return {"model": registry["model"], "rules": registry["rules"], "engines": registry["engines"],
+            "excluded": registry.get("excluded") or [], "lineups": lineups, "private": private,
+            "traces": [trace for trace in traces if private or trace["released"]],
+            "shapes": [dict(zip(("id", "name", "sparks", "about"), shape)) for shape in SHAPES],
+            "categories": [dict(zip(("id", "name", "question", "metrics"), category)) for category in CATEGORIES],
+            "held": sorted(set(held)),
+            "built": datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
+
+
+def render(data: dict) -> str:
+    """The page as one HTML file, with its style, script and data inside it."""
+    parts = {"STYLE": (PAGE / "style.css").read_text(encoding="utf-8"),
+             "SCRIPT": (PAGE / "app.js").read_text(encoding="utf-8"),
+             # "<" cannot close the script element from inside a JSON string once escaped.
+             "DATA": json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")}
+    return _MARK.sub(lambda match: parts[match.group(1)], (PAGE / "index.html").read_text(encoding="utf-8"))
+
+
+def fetch_latest(repository: str) -> dict:
+    request = urllib.request.Request(f"https://api.github.com/repos/{repository}/releases/latest",
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "sonar"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
+
+
+def refresh_versions(root: Path, fetch=fetch_latest, today: str | None = None) -> list[str]:
+    """Set each engine's current version to its latest GitHub release; returns what changed.
+    An engine without ``releases`` (it publishes none) keeps the version set by hand."""
+    path = root / "engines.json"
+    registry = load_engines(root)
+    changes = []
+    for engine in registry["engines"]:
+        if not engine.get("releases"):
+            continue
+        latest = fetch(engine["releases"])
+        version, before = latest["tag_name"], engine["current"]["version"]
+        engine["current"] = {"version": version, "published": latest["published_at"][:10], "url": latest["html_url"],
+                             "checked": today or datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
+        if not _same_version(version, before):
+            changes.append(f"{engine['name']}: {before} -> {version}")
+    path.write_text(json.dumps(registry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return changes
+
+
+def _spread(stat: dict, digits: int = 1) -> list[float]:
+    """[median, lowest, highest] of one repeated measurement."""
+    return [round(stat[key], digits) for key in ("median", "minimum", "maximum")]
+
+
+def import_protocol5(folder: Path, *, engine: str, version: str, seats: int, released: bool,
+                     missing: dict[str, str]) -> dict:
+    """A record from a SparkModelBench Protocol 5 result folder.
+
+    Only lanes whose first version counted correctly are read. The pacing, long-prompt
+    interference, determinism and stock-sampling lanes were corrected after the first runs,
+    so those figures stay out. ``missing`` gives the reason for each metric that is absent."""
+    result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+    lanes, metrics = result["lanes"], {}
+
+    def side(name: str) -> dict | None:
+        file = folder / name
+        return json.loads(file.read_text(encoding="utf-8")) if file.exists() else None
+
+    burst = side("concurrency.json")
+    if burst:
+        metrics["burst"] = {level: _spread(row["aggregate_end_to_end_tokens_per_second"])
+                            for level, row in burst.items()}
+    rigmark = side("rigmark.json") or {}
+    if rigmark.get("decode"):
+        metrics["decode"] = {kind: _spread(rigmark["decode"][kind]["decode_tokens_per_second"])
+                             for kind in ("code", "prose", "structured")}
+    if lanes.get("prefill"):
+        metrics["prefill"] = {}
+        for depth in lanes["prefill"]:
+            cold = (side(f"prefill-{depth}.json") or {}).get("cold")
+            if cold and not any(run["cached_prompt_tokens"] for run in cold["runs"]):
+                metrics["prefill"][depth] = _spread(cold["effective_prefill_tokens_per_second"], 0)
+    rounds = [row for key, row in (lanes.get("c4") or {}).items() if key != "warmup" and isinstance(row, dict)]
+    if rounds and all(row["complete"] for row in rounds):
+        walls = sorted(row["wall_s"] for row in rounds)
+        gaps = sorted(max(s["max_visible_gap_s"] for s in row["streams"]) for row in rounds)
+        metrics["arrivals"] = {"wall_s": [round(walls[len(walls) // 2], 2), round(walls[0], 2), round(walls[-1], 2)],
+                               "pause_s": [round(gaps[len(gaps) // 2], 2), round(gaps[0], 2), round(gaps[-1], 2)]}
+    kept = lanes.get("kv_retention") or {}
+    if kept.get("replay_ttft_median_s") is not None:
+        metrics["returning"] = {"first_s": round(kept["cold_ttft_median_s"], 2),
+                                "again_s": round(kept["replay_ttft_median_s"], 2)}
+    overall = (lanes.get("fidelity") or {}).get("overall")
+    if overall:
+        metrics["nll"] = {"mean": overall["mean_nll"], "tokens": overall["scored_tokens"]}
+    api = lanes.get("compliance") or {}
+    if api.get("passed"):
+        metrics["api"] = {"passed": api["passed"], "total": api["total"],
+                          "failed": sorted(name for name, ok in api["checks"].items() if not ok)}
+    for name in missing:
+        metrics.pop(name, None)
+    without = [name for name in PROTOCOL5 if name not in metrics and name not in missing]
+    if without:
+        raise SiteError(f"{folder}: no {', '.join(without)}; give the reason with --missing NAME=REASON")
+    return {"schema": RECORD, "engine": engine, "version": version, "released": released, "seats": seats,
+            "build": result["appliance"].get("serving_engine"), "model_revision": result["appliance"].get("model_revision"),
+            "tests": {name: {"protocol-5": "sparkmodelbench-protocol/5"} for name in metrics},
+            "metrics": metrics, "missing": dict(sorted(missing.items()))}
+
+
+def _repeats(values: list, digits: int = 2) -> list[float]:
+    """[median, lowest, highest] of the repeats, or of the starts."""
+    return [round(value, digits) for value in (statistics.median(values), min(values), max(values))]
+
+
+def _jobs(parts: list[dict]) -> dict:
+    """The share of jobs done over every start, and how long a finished one took (none: absent)."""
+    done = {"done_pct": round(100 * sum(part["right"] for part in parts) / sum(part["total"] for part in parts), 1)}
+    seconds = [part["seconds"] for part in parts if part["seconds"] is not None]
+    return done | ({"seconds": _repeats(seconds, 1)} if seconds else {})
+
+
+def import_suite(folders: list[Path], *, engine: str, version: str, seats: int, released: bool,
+                 missing: dict[str, str]) -> dict:
+    """A record from Sonar suite runs of one build, one folder for each start of the server.
+
+    A step in which anything failed gives no figure: part of a test is another test. The one
+    exception is an engine that was full and said so. That is its limit, and is shown as such."""
+    runs = []
+    for folder in folders:
+        index = _read(folder / "suite.json", "sonar-suite/1")
+        asked = {step["id"]: step.get("args") or {} for step in index["suite"]["steps"]}
+        runs.append((folder, index | {"steps": [step | {"args": asked[step["id"]]} for step in index["steps"]]}))
+    if len({index["suite_sha256"] for _, index in runs}) != 1:
+        raise SiteError(f"{folders[0]}: the starts ran different suites")
+    tests: dict[str, dict[str, str]] = {}
+    problems: dict[str, list[str]] = {}
+    metrics: dict = {}
+    setup: dict = {}
+    limits: dict[str, list[int]] = {}
+
+    def results(command: str, metric: str, wanted=lambda args: True, full=lambda result: False) -> dict[str, list[dict]]:
+        """Each such step's result from every start; {} and a note when a start lacks one.
+        ``full`` says whether a failed step failed only because the engine turned requests away."""
+        found: dict[str, list[dict]] = {}
+        for folder, index in runs:
+            for step in index["steps"]:
+                if step["command"] != command or not wanted(step["args"]):
+                    continue
+                output = folder / (step.get("output") or "")
+                try:
+                    result = versions.present(json.loads(output.read_text(encoding="utf-8"))) if output.is_file() else None
+                except versions.VersionError as error:
+                    raise SiteError(f"{output}: {error}") from error
+                if result is None or step["exit"] != 0 and not full(result):
+                    problems.setdefault(metric, []).append(f"{folder.name}: step {step['id']} failed")
+                    continue
+                found.setdefault(step["id"], []).append(result)
+                test = step_test(result, step)
+                if tests.setdefault(metric, {}).setdefault(step["id"], test) != test:
+                    raise SiteError(f"{output}: another version of the test than the first start ran ({test}, not {tests[metric][step['id']]})")
+        return {} if metric in problems else found
+
+    def full(result: dict) -> bool:
+        requests = result["summary"]["requests"]
+        return bool(requests.get("turned_away")) and requests["turned_away"] == requests["failed"] < requests["sent"]
+
+    def level(items: list[dict]) -> int:
+        return items[0]["workload"]["concurrency"]
+
+    closed = lambda args: args.get("mode", "closed") == "closed"
+    steady = list(results("run", "steady", closed, full).values())
+    over = sorted(level(items) for items in steady if any(full(item) for item in items))
+    if over:
+        limits["steady"] = over
+        steady = [items for items in steady if level(items) not in over]
+        if not steady:
+            missing = {"steady": "It turned requests away at every level."} | missing
+    if steady:
+        metrics["steady"] = {name: {str(items[0]["workload"]["concurrency"]): _repeats([value(item["summary"]) for item in items], 1)
+                                    for items in steady} for name, value in (
+            ("group", lambda summary: summary["output_tps"]["mean"]), ("each", lambda summary: summary["latency"]["per_user_tps"]["p50"]))}
+        setup["steady"] = {"max_tokens": steady[0][0]["workload"]["max_tokens"]}
+    joules: dict[str, list] = {}
+    scopes = {(index.get("power") or {}).get("scope") for _, index in runs}
+    for _, index in runs:
+        for step in index["steps"]:
+            if step["command"] == "run" and closed(step["args"]) and str(step["args"]["concurrency"]) in metrics.get("steady", {}).get("group", {}):
+                joules.setdefault(str(step["args"]["concurrency"]), []).append(
+                    (step.get("energy") or {}).get("joules_per_1k_output_tokens"))
+    if joules and "steady" in metrics and scopes <= {"system", "wall"} and len(scopes) == 1 \
+            and all(value is not None for values in joules.values() for value in values):
+        metrics["energy"] = {streams: _repeats(values, 0) for streams, values in joules.items()}
+        meters = {(index.get("power") or {}).get("test") or "power/1" for _, index in runs}
+        if len(meters) > 1:
+            raise SiteError(f"{folders[0]}: the starts read the power with different versions ({', '.join(sorted(meters))})")
+        tests["energy"] = {step: f"{test} {min(meters)}" for step, test in tests["steady"].items()}
+    else:
+        missing = {"energy": "Whole-system power was not recorded for every step."} | missing
+
+    for items in results("prefill", "prefill").values():
+        by_size: dict[str, list] = {}
+        for row in (row for item in items for row in item["prefill"]):
+            by_size.setdefault(str(row["size"]), []).extend(row["samples"])
+        metrics["prefill"] = {size: _repeats(values, 0) for size, values in by_size.items() if values}
+    for items in results("stall", "interrupt", lambda args: args.get("control")).values():
+        samples = [item["stall"][0]["samples"] for item in items]
+        workload = items[0]["workload"]
+        metrics["interrupt"] = {name: _repeats([value for sample in samples for value in sample[key]]) for name, key in (
+            ("pause_before_s", "control_stall_s"), ("pause_s", "stall_s"),
+            ("first_before_s", "control_probe_ttft_p50_s"), ("first_s", "probe_ttft_p50_s"))}
+        setup["interrupt"] = {"tokens": workload["sizes"][0], "streams": workload["streams"], "probes": len(workload["probes"])}
+    arrivals = list(results("run", "mixed", lambda args: args.get("mode") == "poisson", full).values())
+    if arrivals:
+        metrics["mixed"] = {name: {f"{items[0]['workload']['rate']:g}": _repeats([value(item["summary"]["latency"]) for item in items], digits)
+                                   for items in arrivals} for name, digits, value in (
+            ("first_p50_s", 2, lambda part: part["short"]["ttft_s"]["p50"]), ("first_p95_s", 2, lambda part: part["short"]["ttft_s"]["p95"]),
+            ("long_first_p50_s", 2, lambda part: part["long"]["ttft_s"]["p50"]),
+            ("token_p50_ms", 1, lambda part: part["tpot_ms"]["p50"]), ("token_p90_ms", 1, lambda part: part["tpot_ms"]["p90"]),
+            ("paused_pct", 1, lambda part: 100 * part["pauses"]["long_pause_share"]),
+            ("met_pct", 1, lambda part: part["slo"]["attainment_pct"]), ("fairness", 3, lambda part: part["fairness"]))}
+        metrics["mixed"]["turned_away_pct"] = {f"{items[0]['workload']['rate']:g}": _repeats(
+            [100 * part.get("turned_away", 0) / part["sent"] for part in (item["summary"]["requests"] for item in items)], 1) for items in arrivals}
+        workload = arrivals[0][0]["workload"]
+        setup["mixed"] = {key: workload[key] for key in ("long_share", "long_tokens", "max_tokens")} | {
+            key: arrivals[0][0]["summary"]["latency"]["slo"][key] for key in ("ttft_s", "long_ttft_s", "gap_ms")}
+    for items in results("rewrite", "rewrite").values():
+        metrics["rewrite"] = {kind: _repeats([row["tps"] for item in items for row in item["rounds"] if row["kind"] == kind], 1)
+                              for kind in ("new", "edited")}
+    for items in results("returning", "returning").values():
+        metrics["returning"] = {name: _repeats([item["summary"][key]["p50"] for item in items]) for name, key in (
+            ("first_s", "first_time_s"), ("again_s", "coming_back_s"))}
+        setup["returning"] = {key: items[0]["workload"][key] for key in ("tokens", "conversations")}
+
+    def crowded(result: dict) -> bool:
+        turns = sum(len(session["turns"]) for row in result["rounds"] for session in row["sessions"])
+        return all(row["failed"] == row.get("turned_away", 0) for row in result["summary"]) and sum(row["failed"] for row in result["summary"]) < turns
+
+    for items in results("sessions", "sessions", full=crowded).values():
+        every = {row["level"]: [part for item in items for part in item["summary"] if part["level"] == row["level"]]
+                 for row in items[0]["summary"]}
+        levels = {number: parts for number, parts in every.items() if not any(part["failed"] for part in parts)}
+        if len(levels) < len(every):
+            limits["sessions"] = sorted(set(every) - set(levels))
+        if not levels:
+            missing = {"sessions": f"It turned conversations away at every level ({' and '.join(map(str, every))} at once)."} | missing
+            continue
+        metrics["sessions"] = {f"{name}_{level}": _repeats([value(part) for part in parts], digits) for level, parts in levels.items()
+                               for name, digits, value in (("tps", 1, lambda part: part["tps"]), ("first_s", 2, lambda part: part["first_turn_s"]["p50"]),
+                                                           ("later_s", 2, lambda part: part["later_turns_s"]["p50"]))}
+        setup["sessions"] = {"levels": list(every)} | {key: items[0]["workload"][key] for key in ("tokens", "turns", "max_tokens")}
+    for items in results("recall", "recall").values():
+        lengths = [row for item in items for row in item["lengths"]]
+        read = {size: [row for row in lengths if row["size"] == size and row["answers"]] for size in items[0]["workload"]["sizes"]}
+        metrics["recall"] = {str(size): round(100 * sum(answer["right"] for row in rows for answer in row["answers"])
+                                              / sum(len(row["answers"]) for row in rows), 1) for size, rows in read.items() if rows}
+        setup["recall"] = {"asked": len(items) * items[0]["summary"]["asked"]}
+        # These prompts are new to the server too, so the longest ones also say how fast it reads.
+        for size, rows in read.items():
+            if rows and "prefill" in metrics and size > max(map(int, metrics["prefill"])):
+                metrics["prefill"][str(size)] = _repeats([row["prompt_tokens"] / row["ttft_s"] for row in rows], 0)
+                tests["prefill"] |= tests["recall"]
+        over = sorted({row["size"] for row in lengths if row["refused"]})
+        if over:
+            limits["recall"] = limits["prefill"] = over
+        if not metrics["recall"]:
+            missing = {"recall": "It refused every prompt in this test."} | missing
+    for items in results("score", "score").values():
+        totals = {item["summary"]["nll"] for item in items}
+        if None in totals:
+            missing = {"score": "It doesn’t report how likely the words of a prompt are, so it can’t be scored."} | missing
+        else:
+            metrics["score"] = {"mean": round(max(totals), 6), "tokens": items[0]["summary"]["tokens"], "spread": round(max(totals) - min(totals), 6)}
+    for items in results("check", "check").values():
+        if not all(item["summary"]["applies"] for item in items):
+            missing = {"check": "This check is for another model."} | missing
+        else:
+            metrics["check"] = {key: sum(item["summary"][key] for item in items) for key in ("passed", "total")}
+            setup["check"] = {"title": items[0]["title"], "note": items[0]["note"]}
+    for command, needs in (("agents", "tools"), ("computer", "pictures")):
+        for items in results(command, command).values():
+            parts = [item["summary"] for item in items]
+            if not all(part["supported"] for part in parts):
+                missing = {command: f"It refused every request with {needs}."} | missing
+            elif command == "agents":
+                metrics["agents"] = _jobs(parts) | {"bad_calls": sum(part["bad_calls"] for part in parts), "calls": sum(part["calls"] for part in parts)}
+                setup["agents"] = {"jobs": parts[0]["total"], "together": items[0]["workload"]["together"], "starts": len(items)}
+            else:
+                found = [part[name] for part in parts for name in ("pointing", "together")]
+                metrics["computer"] = {"found_pct": round(100 * sum(part["right"] for part in found) / sum(part["total"] for part in found), 1),
+                                       **_jobs([part["tasks"] for part in parts]),
+                                       "pictures_per_s": _repeats([part["together"]["pictures_per_s"] for part in parts])}
+                setup["computer"] = {"together": parts[0]["together"]["total"], "found": sum(part["total"] for part in found),
+                                     "tasks": sum(part["tasks"]["total"] for part in parts)}
+    for items in results("repeatability", "repeat").values():
+        cases = [case["outcome"] for item in items for case in item["cases"]]
+        metrics["repeat"] = {"cases": len(cases), "same": cases.count("same"), "unverified": cases.count("unverified")}
+    for items in results("api", "api").values():
+        checks = [item["checks"] for item in items]  # a feature works when it worked on every start
+        asked = [name for name in checks[0] if all(run[name]["ok"] is not None for run in checks)]
+        failed = sorted(name for name in asked if not all(run[name]["ok"] for run in checks))
+        metrics["api"] = {"passed": len(asked) - len(failed), "total": len(asked), "failed": failed}
+
+    for name in missing:
+        metrics.pop(name, None)
+    without = [f"{name} ({'; '.join(problems.get(name) or ['not in this suite'])})" for name in SUITE
+               if name not in metrics and name not in missing]
+    if without:
+        raise SiteError(f"{folders[0]}: no {', '.join(without)}; give the reason with --missing NAME=REASON")
+    index = runs[0][1]
+    energies = [step["energy"] for _, run in runs for step in run["steps"] if step.get("energy")]
+    record = {"schema": RECORD, "engine": engine, "version": version, "released": released, "seats": seats,
+              "starts": len(runs), "started_utc": [run["started_utc"] for _, run in runs],
+              "sonar": ", ".join(sorted({(run.get("tool") or {}).get("version") or "before 1.2.0" for _, run in runs})),
+              "suite": {"name": index["suite"]["name"], "sha256": index["suite_sha256"]},
+              "tests": {metric: tests[metric] for metric in sorted(metrics)}, "setup": setup, "limits": limits,
+              "metrics": metrics, "missing": dict(sorted(missing.items()))}
+    if "energy" in metrics:
+        record["power_scope"] = scopes.pop()
+    if any("max_gpu_c" in energy for energy in energies):
+        record["heat"] = {"max_gpu_c": max(energy.get("max_gpu_c", 0) for energy in energies),
+                          "slowed_s": round(max(energy.get("thermal_slowdown_s", 0) for energy in energies), 1)}
+    return record
+
+
+def command_build(args: argparse.Namespace) -> int:
+    data = assemble(Path(args.root), private=args.private, extra=Path(args.extra) if args.extra else None)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(data), encoding="utf-8")
+    if data["held"] and not args.private:
+        print(f"sonar: left out unreleased builds of {', '.join(data['held'])}", file=sys.stderr)
+    print(json.dumps({"summary": "sonar site", "out": str(out), "private": args.private,
+                      "lineups": len(data["lineups"]), "traces": len(data["traces"]),
+                      "states": {engine["id"]: {shape: on["state"] for shape, on in engine["on"].items()} for engine in data["engines"]}}))
+    return 0
+
+
+def command_versions(args: argparse.Namespace) -> int:
+    changes = refresh_versions(Path(args.root))
+    for change in changes:
+        print(change, file=sys.stderr)
+    print(json.dumps({"summary": "sonar site versions", "changed": len(changes)}))
+    return 0
+
+
+def command_import(args: argparse.Namespace) -> int:
+    missing = {}
+    for item in args.missing:
+        name, sep, reason = item.partition("=")
+        if name not in METRICS or not sep or not reason.strip():
+            raise SystemExit(f"--missing takes NAME=REASON, NAME one of {', '.join(METRICS)}")
+        missing[name] = reason.strip()
+    options = {"engine": args.engine, "version": args.engine_version, "seats": args.seats,
+               "released": not args.unreleased, "missing": missing}
+    folders = [Path(folder) for folder in args.result]
+    if (folders[0] / "suite.json").exists():
+        record = import_suite(folders, **options)
+    elif len(folders) == 1:
+        record = import_protocol5(folders[0], **options)
+    else:
+        raise SiteError("a Protocol 5 result is one folder")
+    from .__main__ import write_json  # the command line imports this module
+    write_json(args.output, record)
+    print(json.dumps({"summary": "sonar site import", "engine": args.engine, "version": args.engine_version,
+                      "metrics": sorted(record["metrics"]), "output": args.output}))
+    return 0
+
+
+def _guarded(command):
+    def run(args: argparse.Namespace) -> int:
+        try:
+            return command(args)
+        except SiteError as error:
+            raise SystemExit(f"sonar site: {error}") from error
+    return run
+
+
+def add_parser(sub) -> None:
+    parser = sub.add_parser("site", help="build the page that sets engines serving one model side by side")
+    actions = parser.add_subparsers(dest="action", required=True)
+    build = actions.add_parser("build", help="write the page as one HTML file")
+    build.add_argument("--root", default="site", help="folder holding engines.json and lineups/")
+    build.add_argument("--out", default="dist/index.html")
+    build.add_argument("--extra", metavar="DIR", help="more records, in the same layout as lineups/, and more passes in its traces/ (kept out of Git)")
+    build.add_argument("--private", action="store_true",
+                       help="include unreleased builds and mark the page as not for publishing")
+    build.set_defaults(func=_guarded(command_build))
+    versions = actions.add_parser("versions", help="set each engine's current version from its GitHub releases")
+    versions.add_argument("--root", default="site")
+    versions.set_defaults(func=_guarded(command_versions))
+    convert = actions.add_parser("import", help="make a record from suite runs, or from a SparkModelBench Protocol 5 result")
+    convert.add_argument("result", nargs="+", help="Sonar suite folders, one for each start of the server; or one "
+                                                   "Protocol 5 folder (result.json and its side files)")
+    convert.add_argument("--engine", required=True, help="its id in engines.json")
+    convert.add_argument("--engine-version", required=True)
+    convert.add_argument("--seats", type=int, required=True, help="requests the server was started to run at once")
+    convert.add_argument("--unreleased", action="store_true", help="the build is not a release")
+    convert.add_argument("--missing", action="append", default=[], metavar="NAME=REASON",
+                         help="why a metric is absent (repeat; it also drops a reading that is not the engine's)")
+    convert.add_argument("--output", required=True)
+    convert.set_defaults(func=_guarded(command_import))

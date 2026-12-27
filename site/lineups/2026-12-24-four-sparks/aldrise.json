@@ -1,0 +1,58 @@
+{
+ "schema": "sonar-site-record/1",
+ "engine": "aldrise",
+ "version": "v2.0.1",
+ "released": true,
+ "seats": 8,
+ "build": "Aldrise/aldrise-dsv41-spark v2.0.1 (commit 4a33fee176, CUDA 13.0.88 build, configs/golden_w72_flags.json strict native default)",
+ "model_revision": "8108c1f477ea07125394e8be834696f6f9b13cfe",
+ "tests": {
+  "burst": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "decode": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "arrivals": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "returning": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "nll": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  }
+ },
+ "metrics": {
+  "burst": {
+   "1": [97.7, 90.5, 98.2],
+   "2": [125.5, 122.4, 128.9],
+   "4": [186.7, 182.7, 194.0],
+   "8": [284.0, 270.3, 297.5],
+   "16": [256.6, 253.6, 266.2],
+   "32": [245.5, 243.6, 249.1],
+   "64": [247.8, 241.7, 251.4]
+  },
+  "decode": {
+   "code": [114.2, 110.5, 115.6],
+   "prose": [83.5, 80.2, 86.0],
+   "structured": [116.8, 115.8, 123.4]
+  },
+  "arrivals": {
+   "wall_s": [14.51, 14.25, 14.6],
+   "pause_s": [1.03, 1.02, 1.04]
+  },
+  "returning": {
+   "first_s": 10.48,
+   "again_s": 10.3
+  },
+  "nll": {
+   "mean": 0.872005,
+   "tokens": 54957
+  }
+ },
+ "missing": {
+  "api": "Our client stopped before this test began.",
+  "prefill": "Our client sent the prompt in a form this version answers with an error. That is not a speed result."
+ }
+}

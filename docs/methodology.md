@@ -21,6 +21,14 @@ commands; this page is the reasoning behind them.
   outside it.
 - **Tokens.** Every streamed chunk is timed with the request's cumulative token count
   (vLLM's per-chunk usage), so the window counts exactly the tokens produced inside it.
+- **Any engine.** `--no-vllm` uses plain chat only: no cache salt, no fixed length, no
+  per-chunk usage. A random first line keeps each prompt out of the cache, answers may end
+  early, and the pieces of a stream share out the token total the server reports at the end.
+- **Long arrivals.** `--long-share 0.1 --long-tokens 16384` (Poisson only) gives that share of
+  the arrivals a long new document. Documents are built before the clock starts, and the
+  shares are drawn apart from the arrival times, so adding them moves no arrival. Short and
+  long requests are reported apart. `sent_late_max_s` is how far the client fell behind its
+  own schedule: a client that sends late hides the server's queue.
 - **Prompts.** 256 distinct prompts (sixteen task styles by 32 topics), each request with
   a fresh cache salt so repeats never hit the prefix cache, and by default exactly
   `--max-tokens` output tokens each (`ignore_eos`), so output length is not a variable.
@@ -45,7 +53,10 @@ commands; this page is the reasoning behind them.
   that interval also holds text: about ±2% for a 2% change at one stream.
 - **Latency.** Time to first token, time per output token and per-user tok/s
   (percentiles over requests started in the window); with `--slo-ttft` / `--slo-tpot`,
-  SLO attainment and goodput (requests per second meeting both limits).
+  SLO attainment and goodput (requests per second meeting both limits). `--slo-long-ttft`
+  sets a limit of its own for long arrivals, and `--slo-gap` limits each request's
+  99th-percentile wait between pieces of text. `pauses` gives the waits themselves, the longest
+  one, and the share of requests that stopped for over half a second.
 - **Compare.** Batch-mean metrics get a Welch interval; percentile metrics are judged
   against a tolerance (default 3%) and marked "no interval"; paired rows are judged by
   their exact interval. The comparison warns when the two runs' workloads differ.
@@ -70,6 +81,15 @@ fixed sizes. Each prompt is Python standard-library source from a fixed seed, so
 build reads the same text; it is sized by the server's tokenizer and sent with a fresh
 cache salt. The rate is prompt tokens over time to first token. Repeats go round the
 sizes in turn, and comparisons use Welch intervals.
+
+With `--no-vllm` there is no tokenizer to ask, so prompts are sized through chat: samples of
+the source are sent, the prompt tokens the server reports give its characters a token, and
+the document is cut to match, aiming 3% short. Engines with one tokenizer therefore read the
+same text. The random first line comes before the document, so nothing is reused. A repeat is
+refused, not reported, when the server counts over 10% more or fewer tokens than asked for, or
+says it reused some. A server that never reports reuse is measured, and marked `cold_reported` false.
+`--replay` sends each prompt again straight after its first reading and records that time to
+first token too.
 
 ## Stalls during a long prefill
 
@@ -98,6 +118,12 @@ conversation waits while a long prompt prefills. Leave them free slots: the stre
 document and the probes in flight must fit `--max-num-seqs`, or the probes measure slot
 queueing. Use prompts longer than the unused decode rows ((max-num-seqs − streams) x 6
 tokens), which can ride beside a long chunk.
+
+`--control` sends the same short requests first with no document, on the same streams, and
+waits `--tail` seconds before the document. Four streams already pause a little for a short
+request: the difference between the two halves is the long prompt's own cost. With `--no-vllm`
+the streams are asked for endless text and cannot be held to a length, so a repeat needs at
+least one stream that decoded across the prefill, and `covering` says how many did.
 
 ## Engine cost grid
 
@@ -215,6 +241,153 @@ for bit without keeping the texts: a build that must not change the model's outp
 previous build's digests. `--no-logprobs` compares texts, which on some servers takes a
 different verification path.
 
+`sonar repeatability` asks a smaller question of any chat server: does the same text come
+back? Each prompt is answered alone, then again, in a busy batch, and after a first part that
+was read before. Reasoning and answer are compared apart. A server too full for the whole batch
+is asked again until it has room. The cached cases count only when the
+server says it reused the prompt: otherwise equal text is `unverified`, since a full second
+reading would give it too. `repeatable` is false when any pair differs or fails, null when
+some could not be judged.
+
+## Coming back to a conversation
+
+`sonar returning` reads 192 different prompts of 131,072 tokens (`--conversations`; the engine
+page's suite reads 64) and then sends the first eight again, word for word. Together they are
+25 million tokens, more than GPU memory holds, so the
+time to first token shows what the engine kept somewhere else, and `reused_share` what it
+says it kept. The eight are read one at a time, so the first and second readings compare; the
+rest go four at a time. After three failures in a row it stops, and an incomplete run exits 1.
+
+## Finding facts in a long prompt
+
+`sonar recall` plants 80 short notes through real source text, at even distances. Half say which
+bay a crate is in, half who inspects a bay. A question names a crate and asks who inspects its
+bay, so an answer needs two notes from different places, and every other note is a wrong answer
+of the right shape. The five crates asked about sit near the start, the end and three places
+between. All five go in one request, so an engine reads each length once whether or not it keeps
+prompts. `bay_right` tells an engine that lost the second note from one that lost both. A length
+the server refuses is its limit, not a failure.
+
+## Many long conversations
+
+`sonar sessions` starts 32 and then 64 conversations together, each with its own document of
+8,192 tokens and three turns, and sends the whole conversation back each time as chat clients
+do. The first turn shows how an engine reads many prompts at once, the later ones whether it
+still has them.
+
+## Jobs with tools and screens
+
+`sonar agents` sets six kinds of office job, twice each with new records, four at a time. Each
+needs several calls and holds a tempting wrong answer, and is judged by the records at the end:
+one change too many fails it. The tools are functions inside Sonar. Nothing the model writes is
+run, and no file, network or shell is touched.
+
+`sonar computer` draws its own screens. The model finds a named button on six of them, one at a
+time and then eight at once, and works through four forms by clicking and typing, with a new
+screenshot after every action.
+
+Both ask as much of the model as of the engine. Engines that serve one model should do equally
+well, so a lower count points at the chat template, the parsing of tool calls or the arithmetic.
+An engine that refuses every request with tools, or with pictures, is `supported` false.
+
+## The prompt score
+
+`sonar score` sends five fixed texts and asks for the log-probability of each token of them:
+`echo` with `logprobs`, or `prompt_logprobs`. The mean, sign reversed, is the score. Engines that
+compute one model exactly agree to within rounding, whatever their speed. The first 24 tokens
+do not count, so a start token added by one server and not by another changes nothing. The score
+shows that engines agree. That they are exact needs a score from the model's own code.
+
+## Checks for one model
+
+`sonar check --file` runs a check that makes sense for one model only. The file says which model
+names it is for, and on any other it is skipped. Sonar itself holds no such knowledge.
+
+## Inside one forward pass
+
+`sonar trace` records what each machine's GPU runs. CUDA loads a small library
+(`trace/sonar_trace.c`) into the engine because two environment variables say so. The library asks
+CUPTI, NVIDIA's own profiling interface, for the start and end of every kernel and copy, also of
+those inside graphs, and does nothing until a file named `record` appears.
+
+- **One clock.** The machines exchange small messages, and the quickest of 2,000 gives the
+  difference between two clocks. Half its round trip is the most it can be wrong
+  (`clock_error_us`, about 30 µs over a switch).
+- **One pass.** The kernels that run once a pass share one steady interval, whatever the engine.
+  Of those, the one that starts after the longest wait begins the pass. Of the passes recorded on
+  every machine, one of middling length is kept.
+- **Where the time goes.** Kernels overlap. Each counts for the time it added after those before it
+  had ended, so the parts add up to the pass. `together_us` is the time with two or more running.
+- **Kinds of work** come from regular expressions on kernel names, one set for each engine
+  (`site/traces/kernels.json`). They read a kernel's own name only, not its parameters.
+- **Its own cost.** `gap_ms` compares the time between pieces of text while recording and otherwise.
+- **What it cannot show.** CUPTI sees the GPU, not the network card. A transfer appears as the kernel
+  that waits for it or combines what arrived, or as a gap. A machine that waits is not
+  necessarily the slow one.
+
+CUPTI needs nothing from an engine, so every pass has this. NVIDIA's IKET adds the parts of a kernel,
+such as loading, waiting and computing, but only where the engine's authors marked them. It is an
+optional layer (`sonar trace --inside`, `layers` in the result). Without it a pass is the same, and
+a Sonar that doesn't know a layer leaves it off.
+
+- **Two recordings.** `run-iket` can't run beside other users of CUPTI, and its clock
+  belongs to one trace. So the marks come from another run of the same build, and are matched by the
+  kernel's name and grid size, never by time.
+- **What it says.** Up to 16 launches of a kernel, and up to 1,024 warps (groups of 32 threads) of
+  each, are stretched to one length and averaged. In each of 24 slices, the numbers are the share of
+  the warps running then that were in each part. With nested marks the one entered last counts.
+- **What it doesn't.** Marks cost time, so the layer gives the kernel's length with them beside its
+  length in the pass. If the two are far apart, the split is not to be trusted. A mark that begins
+  in one warp and ends in another is left out.
+
+## What makes a picture of pacing complete
+
+Requests arrive at random moments (Poisson), whether or not the engine keeps up, at a quarter, a
+half and one a second. The page then shows the time to the first token (TTFT), the time for each
+token after that (TPOT), the share of answers that stopped for over half a second, how evenly
+speed was shared, and the share of requests that met every target. `stall` adds what one long
+prompt costs everybody else. Three rates, and not one, show where an engine reaches its limit.
+
+Some engines queue a request they have no room for, others answer 429 or 503. `turned_away`
+counts those, as long as a later request was answered; an engine that stopped answering has
+broken. Such a request met no target. In a closed loop its client waits a second before it asks
+again, and the page gives no speed for that load, since fewer requests ran than were asked for.
+
+## Rewriting a file
+
+`sonar rewrite` asks for a new file, then for a file from the prompt with a few small changes,
+and times each after its first token. Engines that draft from the prompt copy the unchanged
+lines, so the second is the speed a coding agent sees. `repeated_share` says how much of
+an answer was in the prompt and `exact` whether the edit was carried out to the letter: a fast
+wrong answer shows. Files and edits are drawn from `--seed`.
+
+## API checks
+
+`sonar api` tries fifteen features, each with a question whose answer depends on the feature:
+the arguments a tool was called with, a number only the tool returned, the colours of a
+picture drawn for this run. Each check works, does not work (with the reason) or is skipped:
+reasoning needs `--reasoning-on` and `--reasoning-off`, the long prompt needs `--context`. When
+the server has stopped by the end, nothing is counted and the exit code is 1. A missing
+feature exits 0, because that is a finding.
+
+## Power and heat
+
+`suite --power-node MACHINE` (repeat it for every machine that serves the model) reads power
+each second and GPU temperature every two, over ssh or locally, and gives each step its watts,
+joules, hottest GPU and time slowed by heat. `run` and `rewrite` steps also get joules per 1,000
+output tokens, over the whole step with its warm-up. The scope is recorded, and only like
+compares with like:
+
+- `system`: the whole machine. A DGX Spark has a sensor for it that DGX OS leaves off;
+  `sudo python3 sonar/power_sensor.py on`, on each machine, turns it on until the next restart
+  (the file stands alone, so it can be copied there by itself).
+- `wall`: a meter, read by any command that prints watts (`--power-meter`). It includes the
+  power supply's own loss.
+- `gpu`: nvidia-smi's figure when there is neither. It leaves out the CPU, memory and network,
+  so the engine page does not draw it.
+
+A step whose readings stopped for ten seconds has no figure. `power.json` keeps them all.
+
 ## The model barrier
 
 A suite run can be bound to a frozen contract (`SONAR_MODEL_CONTRACT`, by exact SHA-256 in
@@ -262,9 +435,24 @@ and the load gauges. Use it beside production traffic, or around another load ge
 
 ## Records and compatibility
 
-A suite is data with a digest, and a changed suite is a new suite: `compare` and `table` refuse
-runs of different digests, so a number never silently changes meaning. A result names its
-schema; a caller's own earlier names for these formats compare as Sonar's once mapped to them
+Three things have a version, because they change for different reasons:
+
+- **The suite** is data with a digest, and a changed suite is a new suite: `compare` and `table`
+  refuse runs of different digests.
+- **Each test** has a number (`sonar/versions.py`), raised when a change could give another figure
+  for the same engine: other prompts, other scoring, another way of timing. The digest can't see
+  that, as it covers a test's settings only. Every result carries it, and different numbers are
+  never compared. A guard in Sonar's own tests follows the code each figure passes through, and
+  fails when it changed without a decision about the number.
+- **Each format** has one in its schema's name. New fields don't raise it. When a field changes its
+  meaning, it is raised, and an upgrade turns older files into the new form as they are read. A file
+  from a newer Sonar is refused by name, not misread.
+
+Results from before tests had numbers count as each test's first version. The engine page applies the
+same rule to each chart: a test's number and settings (and, for the prompt score, the text itself)
+have to match, step by step. The rest of the suite doesn't have to.
+
+A result names its schema; a caller's own earlier names for these formats compare as Sonar's once mapped to them
 (`SONAR_SCHEMA_ALIASES`).
 The stream collector's rule for which chunks count as output can be switched back to the
 earlier text-chunk rule (`SONAR_STREAM_COLLECTOR=text-chunks`) to compare with records it wrote.

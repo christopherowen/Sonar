@@ -1,0 +1,42 @@
+name: engine page
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "sonar/site.py", "sonar/trace.py", "sonar/inside.py", "sonar/versions.py", "sonar/page/**", ".github/workflows/pages.yml"]
+  schedule:
+    - cron: "17 5 * * *"  # a new engine release shows as "newer version out" within a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Read the engines' current versions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m sonar site versions
+      - name: Build the page (released builds only)
+        run: python -m sonar site build --out dist/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

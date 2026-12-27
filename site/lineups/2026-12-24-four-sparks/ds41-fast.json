@@ -1,0 +1,74 @@
+{
+ "schema": "sonar-site-record/1",
+ "engine": "ds41-fast",
+ "version": "v0.18.0",
+ "released": true,
+ "seats": 64,
+ "build": "knapcio/ds41-fast v0.18.0 (commit 45a2f1b4c0, CUDA 13.0.88 build with dgx-spark-networking v0.8.0, default TP=4 switchless ring)",
+ "model_revision": "8108c1f477ea07125394e8be834696f6f9b13cfe",
+ "tests": {
+  "burst": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "decode": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "prefill": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "arrivals": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "returning": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "nll": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  },
+  "api": {
+   "protocol-5": "sparkmodelbench-protocol/5"
+  }
+ },
+ "metrics": {
+  "burst": {
+   "1": [98.5, 98.5, 105.8],
+   "2": [132.7, 127.6, 137.3],
+   "4": [203.4, 199.4, 203.9],
+   "8": [302.2, 300.2, 309.6],
+   "16": [407.5, 401.0, 410.8],
+   "32": [532.0, 528.4, 538.8],
+   "64": [700.5, 699.7, 716.6]
+  },
+  "decode": {
+   "code": [134.8, 132.3, 136.0],
+   "prose": [84.9, 83.0, 87.2],
+   "structured": [188.0, 181.7, 193.6]
+  },
+  "prefill": {
+   "8192": [12607.0, 12605.0, 12632.0],
+   "32768": [17188.0, 17171.0, 17207.0],
+   "65536": [17873.0, 17870.0, 17892.0],
+   "131072": [18065.0, 18053.0, 18075.0],
+   "262144": [17865.0, 17849.0, 17869.0],
+   "524288": [17225.0, 17213.0, 17233.0]
+  },
+  "arrivals": {
+   "wall_s": [13.39, 13.25, 13.87],
+   "pause_s": [1.17, 1.16, 1.17]
+  },
+  "returning": {
+   "first_s": 9.87,
+   "again_s": 9.88
+  },
+  "nll": {
+   "mean": 0.871455,
+   "tokens": 54957
+  },
+  "api": {
+   "passed": 10,
+   "total": 11,
+   "failed": ["cached_tokens"]
+  }
+ },
+ "missing": {}
+}

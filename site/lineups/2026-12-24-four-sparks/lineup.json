@@ -1,0 +1,16 @@
+{
+  "schema": "sonar-site-lineup/1",
+  "title": "Four Sparks, 24 December 2026",
+  "date": "2026-12-24",
+  "shape": "tp4-ring",
+  "hardware": "Four DGX Sparks cabled in a ring without a switch, GPU clocks not capped",
+  "client": "One benchmark client on the first Spark; the same prompts and limits for every engine",
+  "runs": 1,
+  "tool": "SparkModelBench Protocol 5",
+  "source": "https://github.com/Enntity/sparkmodelbench/pull/209",
+  "notes": [
+    "Each engine ran once, so small differences mean little. Bars and lines show the middle of 3 or 5 repeats inside that run.",
+    "The engines were started with different numbers of seats (requests they run at once). Past its seats an engine queues, and its line goes flat.",
+    "Pauses under mixed traffic, repeatability and sampled speed were also recorded, but the first version of those tests counted some things wrong. They are left out until they are run again."
+  ]
+}

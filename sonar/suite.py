@@ -1,10 +1,10 @@
 """Suites: a fixed, named set of measurements, so every build is measured the same way.
 
 A suite is data (``sonar/suites/<name>.json`` or any JSON file): steps, each a
-Sonar command (``model``, ``engine``, ``run``, ``prefill``, ``stall``) with its arguments. A run
-writes each step's result into one directory beside ``suite.json``, which records the
-suite itself and its SHA-256. Comparing two suite runs compares step by step, and refuses
-runs of different suites: a change to a suite is a new suite.
+Sonar command (one of ``COMMANDS``) with its arguments. A run writes each step's result
+into one directory beside ``suite.json``, which records the suite itself and its SHA-256.
+Comparing two suite runs compares step by step, and refuses runs of different suites: a
+change to a suite is a new suite.
 
 ``model`` steps can score another run's text: ``corpus`` (a path, or the first arm's
 model result when the lab passes ``--corpus``) makes every build score the same tokens.
@@ -12,6 +12,9 @@ model result when the lab passes ``--corpus``) makes every build score the same 
 ``metadata`` is recorded in ``suite.json`` as given and never read here (except by an opted-in
 model barrier, ``model_evidence``): a caller that knows the deployment (its image, topology,
 configuration) stores it beside the measurements.
+
+With ``power`` (``--power-node``) each step also records the energy it used and how hot the
+machines ran, and ``power.json`` keeps every reading.
 
 ``engine`` steps need the server's dev-mode collective RPC (``needs_dev_rpc``), which a
 production server should not expose: a suite with one runs against a development server.
@@ -24,11 +27,12 @@ import math
 import time
 from pathlib import Path
 
-from . import model_evidence as model_evidence_api, report
+from . import __version__, model_evidence as model_evidence_api, power as power_api, report, versions
 
 SCHEMA = "sonar-suite/1"
 BUILTIN = Path(__file__).with_name("suites")
-COMMANDS = ("model", "engine", "run", "prefill", "stall")
+COMMANDS = ("model", "engine", "run", "prefill", "stall", "repeatability", "returning", "rewrite", "api",
+            "score", "recall", "sessions", "agents", "computer", "check")
 
 
 def builtin_names() -> list[str]:
@@ -97,8 +101,10 @@ def output_name(step: dict) -> str:
 
 
 def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, corpus: str | None = None,
-        metadata: dict | None = None, log=print, model_evidence: dict | None = None) -> dict:
-    """Run every step through sonar's ``main`` and write ``suite.json``."""
+        metadata: dict | None = None, log=print, model_evidence: dict | None = None,
+        power: power_api.PowerWatch | None = None) -> dict:
+    """Run every step through sonar's ``main`` and write ``suite.json``. ``power`` is a watch
+    that is already reading; the caller closes it."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     prepared_model = None
@@ -118,10 +124,13 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
                     "errors": [f"{type(error).__name__}: {error}"]}, stream, indent=2)
                 stream.write("\n")
             raise
-    index = {"schema": SCHEMA, "suite": suite, "suite_sha256": digest(suite), "label": label, "corpus": corpus,
+    index = {"schema": SCHEMA, "tool": {"name": "sonar", "version": __version__}, "suite": suite,
+             "suite_sha256": digest(suite), "label": label, "corpus": corpus,
              "started_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "steps": []}
     if metadata is not None:
         index["metadata"] = metadata
+    if power is not None:
+        index["power"] = {"test": versions.test("power"), "scope": power.scope, "machines": len(power.samples)}
     for step in suite["steps"]:
         output = str(out / output_name(step))
         began = time.monotonic()
@@ -132,6 +141,10 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
             code = f"{type(error).__name__}: {error}"[:300]
         index["steps"].append({"id": step["id"], "command": step["command"], "output": output_name(step),
                                "exit": code, "seconds": round(time.monotonic() - began, 1)})
+        if power is not None:
+            result = json.loads(Path(output).read_text()) if code == 0 and output.endswith(".json") else {}
+            tokens = power_api.output_tokens(step["command"], result) if result else None
+            index["steps"][-1]["energy"] = power.record(step["id"], began, time.monotonic(), tokens)
         # Native process outcome must survive any later parser/resource failure.
         (out / "suite.json").write_text(json.dumps(index, indent=1) + "\n")
         if prepared_model is not None and step["command"] == "model":
@@ -154,6 +167,8 @@ def run(main, url: str, suite: dict, out_dir: str, *, label: str | None = None, 
                 index["stopped_before_timing"] = True
                 log("required model evidence failed; remaining suite steps were not run")
                 break
+    if power is not None:
+        (out / "power.json").write_text(json.dumps(power.receipt()) + "\n")
     index["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     (out / "suite.json").write_text(json.dumps(index, indent=1) + "\n")
     return index

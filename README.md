@@ -36,12 +36,23 @@ floor. The methods follow MLPerf Inference's server scenario, GuideLLM and AIPer
 
 | Command | What it measures |
 | --- | --- |
-| `run` | Steady-state load: `closed` (N in flight), `poisson` (open-loop arrivals, with SLO goodput) or `burst`; optionally at depth (`--context`). Throughput over sub-windows with intervals, server step rate and tokens per step, latency percentiles, and a per-request table for pairing. |
+| `run` | Steady-state load: `closed` (N in flight), `poisson` (open-loop arrivals, with SLO goodput) or `burst`; optionally at depth (`--context`) or with long prompts among the arrivals (`--long-share`). Throughput over sub-windows with intervals, server step rate and tokens per step, latency percentiles, and a per-request table for pairing. |
 | `engine` | The engine cost grid: the server times identical fixed-shape dummy steps (needs a server that exposes `engine_grid` to its dev-mode collective RPC). No text, acceptance or scheduling in it. |
 | `model` | What a build computes, with no timing: greedy generation with token ids and speculative acceptance by draft position, then teacher-forced log-probabilities (KL, top-1 agreement, perplexity) on its own or another run's text. |
-| `prefill` | Cold prefill rate on real-text prompts of fixed sizes, calibrated with the server's tokenizer. |
-| `stall` | What decoding streams wait while one long cold prompt prefills, with optional short probes' time to first token. |
-| `suite` | A fixed, named set of the above (data, with a SHA-256), into one directory; `--metadata` records the caller's identity for the run. |
+| `prefill` | Cold prefill rate on real-text prompts of fixed sizes, calibrated with the server's tokenizer; optionally the same prompt again at once (`--replay`). |
+| `stall` | What decoding streams wait while one long cold prompt prefills, with optional short probes' time to first token, and the same probes without the long prompt (`--control`). |
+| `returning` | First token of long conversations that come back after many others. |
+| `rewrite` | Decode speed on a new file, and on small changes to a file in the prompt. |
+| `repeatability` | Temperature-0 answers alone, in a busy batch and after a cached prompt, compared as text; it says when it cannot judge. |
+| `api` | Which parts of the chat API work: streaming, tools, JSON, images, reasoning, token counts. |
+| `score` | How well the served model predicts a fixed text (nats a token). Engines that compute one model exactly agree. |
+| `recall` | Facts planted anywhere in prompts of up to a million tokens; each answer needs two of them. |
+| `sessions` | Many long conversations at once, each with several turns. |
+| `agents` | Small office jobs with tools, judged by what the records look like at the end. |
+| `computer` | Finding buttons on drawn screens, and working through forms from screenshots. |
+| `check` | A check written for one model, from a file of its own, so Sonar knows nothing about any model. |
+| `trace` | What every machine's GPU runs during one forward pass, on one clock. |
+| `suite` | A fixed, named set of the above (data, with a SHA-256), into one directory; `--metadata` records the caller's identity for the run, `--power-node` the energy and heat of every step. |
 | `compare` | Two results, or two suite runs step by step: Welch intervals, exact paired intervals, tolerances for metrics without one. |
 | `table` | The verdict: candidate, reference, candidate again. Headline rows judged against the candidate's own repeat and a recorded A/A floor. |
 | `spread` | Boot-to-boot spread of engine grids, one grid a boot. |
@@ -50,6 +61,7 @@ floor. The methods follow MLPerf Inference's server scenario, GuideLLM and AIPer
 | `ttft`, `mixed` | Short-prompt time to first token; latency under mixed traffic (decoding streams, long prompts and short requests on a fixed schedule). |
 | `matrix` | Decode points (case x concurrency) sampled until each is precise, with quality, structured-output compliance, sampled acceptance, prefill, prefix-cache and admission checks. |
 | `watch` | A window of a server's traffic described from its counters alone (no requests sent). |
+| `site` | Builds the engine page: engines that serve one model, side by side, from recorded results (no requests sent). |
 
 Every command takes the server's base URL first and prints a one-line JSON summary last.
 `python3 -m sonar COMMAND --help` lists the options.
@@ -93,7 +105,10 @@ the mean over both boots of each side, with the boot term down to x0.707 of one 
 ## Server features used
 
 - vLLM request extras (`cache_salt`, `ignore_eos`, `min_tokens`, per-chunk usage with
-  `continuous_usage_stats`) unless `--no-vllm`;
+  `continuous_usage_stats`) unless `--no-vllm`. With it, and always for `returning`, `rewrite`,
+  `repeatability`, `api`, `recall`, `sessions`, `agents`, `computer` and `check`, Sonar needs only
+  `/v1/chat/completions` and `/v1/models`. `score` also needs log-probabilities of a prompt from
+  `/v1/completions`, and says so where a server has none;
 - `/metrics` counters and gauges (`vllm:*`) for step rates, acceptance, prefix-cache hits,
   foreign-request detection and idle checks;
 - `/tokenize` to size documents, and `prompt_logprobs` for teacher-forced scoring;
@@ -113,13 +128,111 @@ example, goes in `--extra-body` (or the matrix's `--reasoning-off`).
   `suite` (a frozen contract binding the suite and two saved reference results; the suite
   stops before timing when the model step's result differs). See `sonar/model_evidence.py`.
 
+## The engine page
+
+`python3 -m sonar site build` writes `dist/index.html`, one self-contained page comparing the
+engines that serve DeepSeek's published weights with DeepSeek's own arithmetic. Its data is in
+`site/`:
+
+- `engines.json`: the engines that qualify, how that was checked, and each current version.
+  `python3 -m sonar site versions` refreshes the versions from GitHub releases. An engine that
+  publishes no releases (no `releases` key) is updated by hand.
+- `lineups/ID/lineup.json` and `lineups/ID/ENGINE.json`: one session's conditions, and what each
+  engine measured in it. A chart draws one line-up only, so its points share the hardware, the
+  client and the prompts.
+- `checks/`: checks that fit one model only, such as DeepSeek's start-token noise. Each has its
+  own `VERSION`.
+- `traces/`: one forward pass of an engine on every Spark, and `kernels.json`, which sorts each
+  engine's kernels into kinds of work.
+
+The page keeps six setups apart: TP1, TP2, TP3-triangle, TP4-ring, TP6-switched and TP8-switched
+(`shape` in a line-up; `runs_on` in `engines.json` says how many Sparks an engine supports). Each
+has the same categories, and each category opens with the question its tests answer:
+
+| Category | Question | Tests |
+| --- | --- | --- |
+| Correctness | Does it compute the model faithfully? | `score`, `repeatability`, `check` |
+| Agents and computer use | Can it finish a job with tools and screens? | `agents`, `computer` |
+| Pacing and smoothness | Does text keep flowing while other requests arrive? | `run --mode poisson` at three rates, `stall` |
+| Concurrency and throughput | How fast is it, for one person and for many? | `run` with 1 to 64 streams, `rewrite`, `sessions` |
+| Long prompts | Can it read, search and remember very long prompts? | `prefill`, `recall`, `returning` |
+| API features | Do the parts of the API that apps rely on work? | `api` |
+| Energy | What does the speed cost in power? | power readings during `run` |
+
+The page counts how many tests of each category gave a result. It gives no overall score.
+
+A record says whether its build is released. Unreleased builds are left out unless the page is
+built with `--private`; keep their records outside Git (`results/` is ignored) and pass the
+folder with `--extra`. A metric without a result needs a reason, which the page shows.
+
+To measure an engine, start it twice and run `site/suite.json` on each start. Every engine can be
+asked for all of it; one without tools, pictures or log-probabilities gets a reason instead of a
+figure. Expect about two hours each on four DGX Sparks: an hour is fixed, and half an hour goes
+into reading 8 million tokens for `returning`. An engine that reads 1,000 tokens a second, as one
+Spark may, needs about five. Then make one record from both:
+
+```sh
+python3 -m sonar suite http://127.0.0.1:8000 --suite site/suite.json --out runs/one \
+  --power-node spark-1 --power-node spark-2
+python3 -m sonar site import runs/one runs/two \
+  --engine ID --engine-version V --seats N --output FILE
+```
+
+A step in which anything failed gives no figure, only a reason (`--missing NAME=REASON`). An engine
+that turned requests away because it was full (HTTP 429 or 503) is the exception: the page shows
+the load at which it did. The line-up's `lineup.json` lists the tests it holds under `metrics`.
+
+A record says which version of each test, with which settings, gave each figure (`tests`). A chart
+only shows records that agree on the steps they share, so a suite can gain a step without
+invalidating anything, while a changed test starts afresh. Where records differ, the version most
+of them share stays (the newest, if none leads), and the page says why the others are missing.
+
+`site import` also converts a SparkModelBench Protocol 5 result (one folder). It reads only the
+tests whose first version counted correctly, so pacing, long-prompt interference, determinism and
+stock sampling stay out.
+
+To record a forward pass, build the recorder on a machine with the CUDA toolkit
+(`trace/build.sh OUT`), copy `OUT` to every Spark, and start the engine with two environment
+variables: `CUDA_INJECTION64_PATH=OUT/libsonar_trace.so` and `SONAR_TRACE_DIR`, a folder it may
+write to (mount both into a container). Nothing is recorded until asked for. Then:
+
+```sh
+python3 -m sonar trace http://127.0.0.1:8000 --nodes spark-1,spark-2 --folder TRACE_DIR \
+  --kernels site/traces/kernels.json --engine ID --engine-version V --shape tp2 \
+  --output site/traces/ID-tp2-write.json
+```
+
+`--streams 8` records a step for eight requests at once, and `--what read` a prompt being read.
+Keep the whole recording with `--raw FILE`: when the kernel list or the way a pass is cut changes,
+`--from-raw FILE` makes the pass again without the engine.
+
+An engine whose kernels carry marks for NVIDIA's IKET can also show what goes on inside them.
+Record those in a second run of the same build, since IKET and CUPTI can't record together, and lay
+them over the pass:
+
+```sh
+run-iket --output-dir IKET_DIR profile --postprocess json -- ENGINE_COMMAND
+python3 -m sonar trace http://127.0.0.1:8000 ... --from-raw FILE --inside IKET_DIR/iket_pid_N.trace.json
+```
+
+[How it works](docs/methodology.md#inside-one-forward-pass) says what it can and cannot show.
+
+`.github/workflows/pages.yml` refreshes the versions and publishes the page once GitHub Pages is
+turned on for the repository (source: GitHub Actions).
+
 ## Results
 
 Results are JSON (`.gz` to compress): `sonar-run/1`, `sonar-engine/1`, `sonar-model/1`,
-`sonar-prefill/1`, `sonar-stall/1` and `sonar-suite/1`. A caller whose records name these
-formats otherwise (an earlier client's) maps those names to Sonar's
-(`sonar.add_schema_aliases`, or `SONAR_SCHEMA_ALIASES`, a JSON object, for child processes), so
-its records compare with new runs.
+`sonar-prefill/1`, `sonar-stall/1`, `sonar-returning/1`, `sonar-rewrite/1`, `sonar-repeatability/1`,
+`sonar-api/1`, `sonar-score/1`, `sonar-recall/1`, `sonar-sessions/1`, `sonar-agents/1`,
+`sonar-computer/1`, `sonar-check/1`, `sonar-trace/1` and `sonar-suite/1`; the engine page's data is
+`sonar-site-engines/1`, `sonar-site-lineup/1` and `sonar-site-record/1`; a kept recording is
+`sonar-recording/1`. Each result also names the Sonar that wrote it (`tool`) and the version of the
+test (`test`, such as `agents/1`): `compare` refuses results of different versions
+([why both](docs/methodology.md#records-and-compatibility)). A caller whose records name
+these formats otherwise (an earlier client's) maps those names to Sonar's
+(`sonar.add_schema_aliases`, or `SONAR_SCHEMA_ALIASES`, a JSON object, for child processes), so its
+records compare with new runs.
 
 ## Tests
 
@@ -130,6 +243,10 @@ python3 -m unittest discover -s tests -t .
 Everything runs against fake servers in-process: no GPU and no network. The model barrier's
 bounded parser needs Linux; the matrix's JSON cases need `jsonschema`
 (`requirements/jsonschema.txt`, hashed).
+
+`tests/test_versions.py` fails when code that a test's figures pass through has changed. Decide
+whether the same engine could now get another figure. If so, raise the test's number in
+`sonar/versions.py`. Either way, record the change with `python3 -m tests.test_versions`.
 
 ## License
 

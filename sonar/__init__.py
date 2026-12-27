@@ -14,7 +14,7 @@ See README.md and docs/methodology.md.
 import json
 import os
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 SCHEMA = "sonar-run/1"
 
 # Result kinds Sonar writes. Records keep the schema name they were written with; readers
@@ -26,6 +26,17 @@ KINDS = {
     "sonar-prefill/1": "prefill",
     "sonar-stall/1": "stall",
     "sonar-suite/1": "suite",
+    "sonar-repeatability/1": "repeatability",
+    "sonar-returning/1": "returning",
+    "sonar-rewrite/1": "rewrite",
+    "sonar-api/1": "api",
+    "sonar-score/1": "score",
+    "sonar-recall/1": "recall",
+    "sonar-sessions/1": "sessions",
+    "sonar-agents/1": "agents",
+    "sonar-computer/1": "computer",
+    "sonar-check/1": "check",
+    "sonar-trace/1": "trace",
     "sonar-model-evidence/1": "model-evidence",
 }
 # Other names a caller's records give these formats (an earlier client's, say), each mapped
@@ -58,5 +69,5 @@ def canonical(schema: str | None) -> str | None:
 
 
 def kind(schema: str | None) -> str | None:
-    """``run``, ``engine``, ``model``, ``prefill``, ``stall``, ``suite``, or None."""
+    """``run``, ``engine``, ``model``, ``prefill``, ``stall``, ``suite``, ... or None."""
     return KINDS.get(canonical(schema))

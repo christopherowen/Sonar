@@ -1,0 +1,28 @@
+{
+ "name": "lineup",
+ "version": 1,
+ "description": "What the engine page draws, through plain chat only, so every engine can run it. Run it on two separate starts of each engine.",
+ "steps": [
+  {"id": "api", "command": "api", "args": {"reasoning_on": {"chat_template_kwargs": {"thinking": true, "enable_thinking": true}}, "reasoning_off": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}, "context": 200000}},
+  {"id": "score", "command": "score", "args": {}},
+  {"id": "repeatability", "command": "repeatability", "args": {"extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "check", "command": "check", "args": {"file": "site/checks/deepseek_v41_start_token.py"}},
+  {"id": "agents", "command": "agents", "args": {"extra_body": {"chat_template_kwargs": {"thinking": true, "enable_thinking": true}, "reasoning_effort": "low"}}},
+  {"id": "computer", "command": "computer", "args": {"extra_body": {"chat_template_kwargs": {"thinking": true, "enable_thinking": true}, "reasoning_effort": "low"}}},
+  {"id": "arrivals-quarter", "command": "run", "args": {"mode": "poisson", "rate": 0.25, "warmup": 60, "duration": 480, "max_tokens": 256, "long_share": 0.1, "long_tokens": 16384, "slo_ttft": 3, "slo_long_ttft": 15, "slo_gap": 500, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "arrivals-half", "command": "run", "args": {"mode": "poisson", "rate": 0.5, "warmup": 60, "duration": 480, "max_tokens": 256, "long_share": 0.1, "long_tokens": 16384, "slo_ttft": 3, "slo_long_ttft": 15, "slo_gap": 500, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "arrivals-one", "command": "run", "args": {"mode": "poisson", "rate": 1, "warmup": 60, "duration": 480, "max_tokens": 256, "long_share": 0.1, "long_tokens": 16384, "slo_ttft": 3, "slo_long_ttft": 15, "slo_gap": 500, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "stall", "command": "stall", "args": {"sizes": [65536], "streams": 4, "repeats": 3, "probes": [1, 2, 3], "control": true, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "c1", "command": "run", "args": {"mode": "closed", "concurrency": 1, "warmup": 60, "duration": 300, "max_tokens": 512, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "c4", "command": "run", "args": {"mode": "closed", "concurrency": 4, "warmup": 60, "duration": 300, "max_tokens": 512, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "c8", "command": "run", "args": {"mode": "closed", "concurrency": 8, "warmup": 60, "duration": 300, "max_tokens": 512, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "c16", "command": "run", "args": {"mode": "closed", "concurrency": 16, "warmup": 60, "duration": 300, "max_tokens": 512, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "c32", "command": "run", "args": {"mode": "closed", "concurrency": 32, "warmup": 60, "duration": 300, "max_tokens": 512, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "c64", "command": "run", "args": {"mode": "closed", "concurrency": 64, "warmup": 60, "duration": 300, "max_tokens": 512, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "sessions", "command": "sessions", "args": {"levels": [32, 64], "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "rewrite", "command": "rewrite", "args": {"rounds": 5, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "prefill", "command": "prefill", "args": {"sizes": [8192, 32768, 131072], "repeats": 3, "replay": true, "no_vllm": true, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "recall", "command": "recall", "args": {"sizes": [16384, 65536, 262144, 524288, 1000000], "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}},
+  {"id": "returning", "command": "returning", "args": {"conversations": 64, "extra_body": {"chat_template_kwargs": {"thinking": false, "enable_thinking": false}}}}
+ ]
+}
