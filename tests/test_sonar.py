@@ -975,7 +975,7 @@ class SuiteTest(unittest.TestCase):
         self.assertIn("--corpus", suite.arguments(model, "U", "O", None, "C"))
         self.assertEqual(suite.check({"name": "x", "steps": [{"id": "a", "command": "dance"}]}),
                          [f"step a: command must be one of {', '.join(suite.COMMANDS)}"])
-        self.assertEqual(suite.COMMANDS[-7:], ("score", "recall", "sessions", "agents", "computer", "check", "climb"))
+        self.assertEqual(suite.COMMANDS[-8:], ("score", "recall", "sessions", "agents", "computer", "check", "climb", "sanity"))
 
     def test_floor_verdicts(self):
         def outcome(grid, tps):

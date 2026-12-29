@@ -38,6 +38,7 @@ KINDS = {
     "sonar-check/1": "check",
     "sonar-startup/1": "startup",
     "sonar-climb/1": "climb",
+    "sonar-sanity/1": "sanity",
     "sonar-trace/1": "trace",
     "sonar-model-evidence/1": "model-evidence",
 }

@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from sonar import __main__ as cli
-from sonar import api, chat, load, prefill, prompts, repeatability, report, returning, rewrite, stall
+from sonar import api, chat, load, prefill, prompts, repeatability, report, returning, rewrite, sanity, stall
 
 from .plain_server import PlainServer
 
@@ -280,6 +280,7 @@ class CommandTest(unittest.TestCase):
                       "--tail-tokens", "500", "--max-tokens", "8"],
         "returning": ["--conversations", "3", "--tokens", "2048", "--again", "2", "--max-tokens", "4"],
         "rewrite": ["--rounds", "2", "--new-tokens", "40", "--edited-tokens", "40"],
+        "sanity": ["--chunk-tokens", "512", "--max-tokens", "16"],
         "api": []}
 
     def check(self, name: str) -> None:
@@ -312,6 +313,57 @@ class CommandTest(unittest.TestCase):
 
     def test_api(self):
         self.check("api")
+
+    def test_sanity(self):
+        self.check("sanity")
+
+
+class SanityTest(unittest.TestCase):
+    def test_one_pass_verifies_all_five_invariants(self):
+        with PlainServer(scores="prompt_logprobs") as server:
+            checks = sanity.run(server.url, "plain", chunk_tokens=512, max_tokens=16)
+            summary = sanity.summarize(checks, api.alive(server.url))
+        self.assertTrue(summary["ok"])
+        self.assertEqual(summary["failed"], 0)
+        self.assertEqual(summary["passed"], 5)
+        self.assertEqual(set(summary["checks"]), set(sanity.CHECKS))
+
+    def test_plain_chat_without_optional_extensions_still_passes(self):
+        def refuse_extras(body):
+            for key in ("cache_salt", "ignore_eos", "top_logprobs"):
+                if key in body:
+                    return f"unknown field {key}"
+            return None
+
+        with PlainServer(refuses=refuse_extras, counts_cache=False) as server:
+            checks = sanity.run(server.url, "plain", chunk_tokens=512, max_tokens=16)
+            summary = sanity.summarize(checks, api.alive(server.url))
+        self.assertTrue(summary["ok"])
+        self.assertEqual(summary["failed"], 0)
+        self.assertEqual(summary["checks"]["continuation"], "unverified")
+        self.assertEqual(summary["checks"]["batch_and_edit"], "passed")
+        self.assertEqual(summary["checks"]["small_talk"], "passed")
+        self.assertEqual(summary["checks"]["post_eos"], "unsupported")
+        self.assertEqual(summary["checks"]["rising_scores"], "unsupported")
+
+    def test_multi_turn_drift_and_collapsed_reply_are_caught(self):
+        seen_turn2 = [0]
+
+        def broken_reply(body):
+            msgs = body["messages"]
+            if len(msgs) == 3:
+                seen_turn2[0] += 1
+                return f"sum is {100 + seen_turn2[0]}"
+            if msgs[0]["content"] == "Hello":
+                return "Let me know if there\n there is anything else"
+            return "steady answer " * 8
+
+        with PlainServer(reply=broken_reply) as server:
+            checks = sanity.run(server.url, "plain", chunk_tokens=512, max_tokens=16)
+            summary = sanity.summarize(checks, api.alive(server.url))
+        self.assertFalse(summary["ok"])
+        self.assertEqual(summary["checks"]["continuation"], "failed")
+        self.assertEqual(summary["checks"]["small_talk"], "failed")
 
 
 if __name__ == "__main__":

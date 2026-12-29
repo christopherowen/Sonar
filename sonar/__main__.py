@@ -18,10 +18,10 @@ from pathlib import Path
 
 from . import (SCHEMA, __version__, acceptance, agents, api, behaviour, canonical, check, climb, computer, determinism, engine,
                load, machines, matrix, model_evidence, power, prefill, probes, prompts, recall, repeatability, report, returning,
-               rewrite, score, sessions, site, stall, startup, streams, suite, trace, verdict, versions, workload)
+               rewrite, sanity, score, sessions, site, stall, startup, streams, suite, trace, verdict, versions, workload)
 
 # The tests that need nothing beyond a chat server, each a module with its own arguments.
-ANY_ENGINE = (repeatability, returning, rewrite, api, score, recall, sessions, agents, computer, check, startup, climb)
+ANY_ENGINE = (repeatability, returning, rewrite, api, score, recall, sessions, agents, computer, check, startup, climb, sanity)
 
 _SCALAR_ARRAY_RE = re.compile(
     r"\[\n\s+((?:(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|true|false|null|\"[^\"\\\n]*\"),?\n\s+)+)\]"
@@ -595,6 +595,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_probe(sub, "score", score, "how well the served model predicts a fixed text (needs log-probabilities of a prompt)")
     add_probe(sub, "recall", recall, "facts found anywhere in prompts up to 1M tokens, and the time to read them")
     add_probe(sub, "climb", climb, "one conversation that grows to the engine's limit: reading speed, facts, and coming back")
+    add_probe(sub, "sanity", sanity,
+              "one quick pass for multi-turn KV, batch/edit repeatability, post-stop tokens, collapsed replies and rising prompt scores")
     add_probe(sub, "sessions", sessions, "many long conversations at once, each with several turns")
     add_probe(sub, "agents", agents, "small office jobs done with simulated tools, judged by the records they leave")
     add_probe(sub, "computer", computer, "finding buttons on drawn screens and working through a form")

@@ -15,7 +15,8 @@ from collections.abc import Callable
 from . import KINDS, __version__, canonical, kind
 
 TESTS = {"run": 1, "engine": 1, "model": 1, "prefill": 1, "stall": 1, "repeatability": 1, "returning": 1, "rewrite": 1,
-         "api": 1, "score": 1, "recall": 1, "sessions": 1, "agents": 1, "computer": 1, "check": 1, "startup": 1, "climb": 1, "power": 1, "trace": 1,
+         "api": 1, "score": 1, "recall": 1, "sessions": 1, "agents": 1, "computer": 1, "check": 1, "startup": 1, "climb": 1, "sanity": 1,
+         "power": 1, "trace": 1,
          "record": 1}  # how the engine page's record sums up a suite's results; it is part of each of its figures
 
 # Old schema name -> a function from content in that format to content in the next one.

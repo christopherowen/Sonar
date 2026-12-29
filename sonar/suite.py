@@ -32,7 +32,7 @@ from . import __version__, chat, engine, model_evidence as model_evidence_api, p
 SCHEMA = "sonar-suite/1"
 BUILTIN = Path(__file__).with_name("suites")
 COMMANDS = ("model", "engine", "run", "prefill", "stall", "repeatability", "returning", "rewrite", "api",
-            "score", "recall", "sessions", "agents", "computer", "check", "climb")
+            "score", "recall", "sessions", "agents", "computer", "check", "climb", "sanity")
 
 
 def builtin_names() -> list[str]:
