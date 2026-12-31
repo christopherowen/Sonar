@@ -1,0 +1,2389 @@
+{
+  "schema": "native-engine-qualification/1",
+  "description": "Two verified physical boots per build on the same four DGX Sparks and checkpoint. The modified dsophen arms and unchanged ds41-fast release are reported with failed checks and coverage limits.",
+  "method": [
+    "Checkpoint: deepseek-ai/DeepSeek-V4.1-Flash-1214, revision 8108c1f477ea07125394e8be834696f6f9b13cfe. All 48 shard hashes matched on every node. Both dsophen arms use the same native weights; ds41-fast packed tensors were checked against the original tensor values.",
+    "Client: Sonar c9874c1789177ba78d84f8056c6004d1e4d94d5d. Every engine used the same immutable CUDA runtime image, four nodes, 15 pinned CPU cores per node and a 20 GiB host reserve. Native dsophen used 2,048 rows and 2,047 copies; ds41-fast used its published cluster launcher.",
+    "Every arm starts after a coordinated physical reboot with verified changed boot IDs on all four machines. Before each suite step, the published Spark cooling routine brings every node below 55 C, then restores the normal fan curve. Cooldown occurs outside performance and power windows.",
+    "Fixed-output BOS tests use an ABBA boot order: FP32 control, BOS, BOS, FP32 control. They use identical fixed inputs, forced 512-token outputs, 60 seconds of warmup and 300 seconds of measurement at concurrency 1, 4, 16 and 32. The plain-chat lineup is the unchanged Sonar site suite; it allows natural EOS and is a separate workload.",
+    "Energy is gross energy from the sum of four onboard whole-system sensors, not AC wall power. The plotted J/token uses the same steady window as throughput. Raw records retain full-step energy, which also includes warmup and drain. No idle-power subtraction is applied.",
+    "Startup is the engine start command to its actual first output token; it excludes OS reboot time. Loaded idle is a separate 30-second observation immediately after startup, rather than a claim about fully settled idle power.",
+    "Two boot values and their observed range are shown. The range is not a confidence interval. Raw files retain within-run sampling intervals, failures, exclusions and request/response digests. Equality checks cover returned text or probabilities as stated; generated token IDs were unavailable.",
+    "This report is experimental and separate from the unchanged-arithmetic leaderboard. It establishes neither parity with DeepSeek reference arithmetic nor a comparison with an unreleased Spark candidate. Where a stress run was interrupted, completed-step observations remain descriptive and the full profile is unqualified."
+  ],
+  "builds": [
+    {
+      "id": "native-base",
+      "label": "dsophen \u00b7 FP32 + nine-digit logprobs",
+      "color": "#ad7442",
+      "status": "Numerical and cache checks passed; reference parity unestablished",
+      "qualification": "Experimental FP32 port, rather than an unchanged upstream release. Its fixed-output suite is the control for the BOS overhead comparison.",
+      "checks": [
+        "The FP32 port covers expert reductions, rank reductions and row-owned attention. Matching binaries were installed on every rank.",
+        "1,280 corpus responses: two solo sweeps and three shuffled batches of 16, with identical returned text and logprobs.",
+        "Seven-mode batch check: 1,120 batched comparisons and 112 solo pairs, with no mismatch or truncation.",
+        "Seeded sampling: 48 cases. Deep cache check: 306 requests, including 164 actual hits through 131,070 cached tokens, with identical returned probabilities and text.",
+        "The original short-prompt cache check did not reach a reusable prefix. That missing coverage was retained and followed by the longer-prefix checks.",
+        "Host ASAN/UBSAN and targeted GPU arithmetic tests passed. This is not a whole-model GPU race or memory-sanitizer qualification."
+      ],
+      "starts": [
+        {
+          "id": "native-base-b1",
+          "first_token_s": 39.64,
+          "loaded_idle_watts": 164.1,
+          "completion_exit": 0,
+          "measurements": [
+            {
+              "workload": "Fixed output \u00b7 C1",
+              "tokens_s": 106.46666666666667,
+              "throughput_ci95_pct": 6.971281267278182,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c1",
+              "joules_token": 4.69537,
+              "energy_ci95_pct": 6.97
+            },
+            {
+              "workload": "Fixed output \u00b7 C4",
+              "tokens_s": 184.02333333333334,
+              "throughput_ci95_pct": 2.540418510331645,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c4",
+              "joules_token": 3.08548,
+              "energy_ci95_pct": 2.54
+            },
+            {
+              "workload": "Fixed output \u00b7 C16",
+              "tokens_s": 289.7866666666665,
+              "throughput_ci95_pct": 1.6642498932784564,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c16",
+              "joules_token": 1.9976800000000001,
+              "energy_ci95_pct": 1.67
+            },
+            {
+              "workload": "Fixed output \u00b7 C32",
+              "tokens_s": 379.9266666666667,
+              "throughput_ci95_pct": 1.597574635117531,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c32",
+              "joules_token": 1.53135,
+              "energy_ci95_pct": 1.6
+            }
+          ],
+          "suite_results": [
+            {
+              "suite": "native-bos-regression-20261230",
+              "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step_count": 5,
+              "requested_steps": 5,
+              "complete": true,
+              "interrupted_steps": [],
+              "failed_steps": [],
+              "left_out": {}
+            }
+          ],
+          "health_errors": [],
+          "health": {
+            "min_available_gib": 19.93,
+            "max_swap_growth_gib": 0.0,
+            "max_gpu_c": 76.0,
+            "max_thermal_slowdown_s": 0.0,
+            "max_power_cap_s": 0.0
+          }
+        },
+        {
+          "id": "native-base-b2",
+          "first_token_s": 40.13,
+          "loaded_idle_watts": 167.2,
+          "completion_exit": 0,
+          "measurements": [
+            {
+              "workload": "Fixed output \u00b7 C1",
+              "tokens_s": 106.17999999999999,
+              "throughput_ci95_pct": 6.963095726783263,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c1",
+              "joules_token": 4.71652,
+              "energy_ci95_pct": 6.97
+            },
+            {
+              "workload": "Fixed output \u00b7 C4",
+              "tokens_s": 181.87,
+              "throughput_ci95_pct": 2.3934493642767896,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c4",
+              "joules_token": 3.10497,
+              "energy_ci95_pct": 2.39
+            },
+            {
+              "workload": "Fixed output \u00b7 C16",
+              "tokens_s": 289.9433333333333,
+              "throughput_ci95_pct": 1.6043121410318752,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c16",
+              "joules_token": 1.9966,
+              "energy_ci95_pct": 1.61
+            },
+            {
+              "workload": "Fixed output \u00b7 C32",
+              "tokens_s": 377.51,
+              "throughput_ci95_pct": 1.7536839563472901,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c32",
+              "joules_token": 1.53056,
+              "energy_ci95_pct": 1.76
+            }
+          ],
+          "suite_results": [
+            {
+              "suite": "native-bos-regression-20261230",
+              "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step_count": 5,
+              "requested_steps": 5,
+              "complete": true,
+              "interrupted_steps": [],
+              "failed_steps": [],
+              "left_out": {}
+            }
+          ],
+          "health_errors": [],
+          "health": {
+            "min_available_gib": 19.98,
+            "max_swap_growth_gib": 0.0,
+            "max_gpu_c": 74.0,
+            "max_thermal_slowdown_s": 0.0,
+            "max_power_cap_s": 0.0
+          }
+        }
+      ],
+      "sonar": [
+        {
+          "suite": "native-bos-regression-20261230",
+          "record": {
+            "schema": "sonar-site-record/1",
+            "engine": "dsophen",
+            "version": "fp32-9g-26e03bc",
+            "released": false,
+            "seats": 128,
+            "weights": "deepseek-ai/DeepSeek-V4.1-Flash-1214@8108c1f477ea07125394e8be834696f6f9b13cfe",
+            "starts": 2,
+            "started_utc": [
+              "2026-12-31T00:43:41+00:00",
+              "2026-12-31T06:13:25+00:00"
+            ],
+            "sonar": "1.2.0",
+            "suite": {
+              "name": "native-bos-regression-20261230",
+              "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed"
+            },
+            "machines": [
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              }
+            ],
+            "tests": {
+              "energy": {
+                "c1": "run/1 a681da90 power/1",
+                "c4": "run/1 09cf54e9 power/1",
+                "c16": "run/1 986558d9 power/1",
+                "c32": "run/1 112ef081 power/1"
+              },
+              "prefill": {
+                "prefill": "prefill/1 36163d3c"
+              },
+              "repeat": {
+                "c1": "run/1 a681da90",
+                "c4": "run/1 09cf54e9",
+                "c16": "run/1 986558d9",
+                "c32": "run/1 112ef081",
+                "prefill": "prefill/1 36163d3c"
+              },
+              "startup": {
+                "startup": "startup/1"
+              },
+              "steady": {
+                "c1": "run/1 a681da90",
+                "c4": "run/1 09cf54e9",
+                "c16": "run/1 986558d9",
+                "c32": "run/1 112ef081"
+              }
+            },
+            "setup": {
+              "steady": {
+                "max_tokens": 512
+              },
+              "startup": {
+                "restarted": true
+              }
+            },
+            "limits": {},
+            "metrics": {
+              "steady": {
+                "group": {
+                  "1": [
+                    106.3,
+                    106.2,
+                    106.5
+                  ],
+                  "4": [
+                    182.9,
+                    181.9,
+                    184.0
+                  ],
+                  "16": [
+                    289.9,
+                    289.8,
+                    289.9
+                  ],
+                  "32": [
+                    378.7,
+                    377.5,
+                    379.9
+                  ]
+                },
+                "each": {
+                  "1": [
+                    101.9,
+                    101.4,
+                    102.3
+                  ],
+                  "4": [
+                    43.7,
+                    43.4,
+                    44.1
+                  ],
+                  "16": [
+                    17.8,
+                    17.8,
+                    17.8
+                  ],
+                  "32": [
+                    11.6,
+                    11.6,
+                    11.6
+                  ]
+                }
+              },
+              "energy": {
+                "1": [
+                  4711.0,
+                  4705.0,
+                  4718.0
+                ],
+                "4": [
+                  3107.0,
+                  3096.0,
+                  3118.0
+                ],
+                "16": [
+                  2008.0,
+                  2007.0,
+                  2010.0
+                ],
+                "32": [
+                  1542.0,
+                  1542.0,
+                  1542.0
+                ]
+              },
+              "prefill": {
+                "32768": [
+                  12584.0,
+                  12308.0,
+                  13939.0
+                ],
+                "262144": [
+                  13953.0,
+                  13800.0,
+                  14150.0
+                ]
+              },
+              "repeat": {
+                "cases": 450,
+                "same": 450,
+                "unverified": 0
+              },
+              "startup": {
+                "listed_s": [
+                  39.8,
+                  39.5,
+                  40.0
+                ],
+                "first_token_s": [
+                  39.9,
+                  39.6,
+                  40.1
+                ]
+              }
+            },
+            "missing": {},
+            "continued": true,
+            "power_scope": "system",
+            "heat": {
+              "max_gpu_c": 77.0,
+              "slowed_s": 0.0
+            }
+          }
+        }
+      ],
+      "source": "26e03bc0962562b1e634fc5a9c8b7b91176bf515",
+      "profile_state": "complete"
+    },
+    {
+      "id": "native-bos",
+      "label": "dsophen \u00b7 FP32 + same-token BOS repair",
+      "color": "#4b7f70",
+      "status": "1 failed cold-suite steps recorded; see each boot below",
+      "qualification": "The healthy request path keeps the generated input token and performs no additional model evaluation. A collapsed accepted row is retried once with the checkpoint-specific expert mask. A one-time BOS capture during startup is included in the startup measurement.",
+      "checks": [
+        "The same FP32, nine-digit serialization and fixed-weight numerical checks as the control. Every cold arm checks 65,536 chosen logprob bits and all returned top-20 entries and ranks against its saved native control before timing.",
+        "64/64 Sonar BOS cases passed. Four naturally repaired fixtures passed streaming, reordered batching, active cancellation and fresh-follow-up comparisons.",
+        "Seven-mode batch check: 1,120 batched comparisons and 112 solo pairs, with no mismatch or truncation. Seeded sampling: 48 cases. Deep cache: 306 requests and 164 actual hits, with no text, probability or isolation differences.",
+        "Longer padded prompts did not produce a natural repair in 40 trials. Eligible-cache quarantine was therefore exercised with an explicitly injected classification fault, with positive cache-hit controls. Natural long-prefix repair and quarantine together remain unproven.",
+        "Both completed cache-pressure runs read 64 long conversations and revisited the first eight. All eight returned-text digests matched per boot, but none reported cache reuse. Sonar therefore labels those outcomes unverified for cache invariance. These runs establish fresh-reread text repeatability, not positive cache-hit coverage under that pressure workload.",
+        "A separate post-timing gate used frozen 524,288- and 1,000,000-token raw inputs, 48 forced output tokens and top-five logprobs. All 14 cold, warm, changed-tail, isolated and reordered-batch replies matched at API precision. Warm reuse reached 524,286 and 999,998 tokens. This adds positive long-prefix cache coverage; generated token IDs remain unavailable.",
+        "One cold-boot interruption repeat had no background stream spanning the long prefill. The original failed coverage result is retained; the aggregate interruption metric is withheld. This is not evidence of an engine crash.",
+        "A separate instrumented interruption diagnostic passed all three repeats. It did not reproduce or explain the cold-suite failure and does not replace that failed timed observation.",
+        "CUDA detector and router component memcheck reported zero errors. Whole-model GPU race and memory sanitization remain unrun.",
+        "The contribution remains MIT; existing license and third-party notices are unchanged. Repair is a deliberate conditional numerical intervention, so these results do not qualify unchanged-reference arithmetic."
+      ],
+      "starts": [
+        {
+          "id": "native-bos-b1",
+          "first_token_s": 39.64,
+          "loaded_idle_watts": 163.4,
+          "completion_exit": 0,
+          "measurements": [
+            {
+              "workload": "Plain chat \u00b7 C1",
+              "tokens_s": 104.78333333333333,
+              "throughput_ci95_pct": 4.081770070217683,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c1",
+              "joules_token": 4.7383500000000005,
+              "energy_ci95_pct": 4.09
+            },
+            {
+              "workload": "Plain chat \u00b7 C4",
+              "tokens_s": 180.60999999999999,
+              "throughput_ci95_pct": 2.453210978598253,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c4",
+              "joules_token": 3.12829,
+              "energy_ci95_pct": 2.45
+            },
+            {
+              "workload": "Plain chat \u00b7 C8",
+              "tokens_s": 225.58333333333334,
+              "throughput_ci95_pct": 1.3873564888557106,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c8",
+              "joules_token": 2.52457,
+              "energy_ci95_pct": 1.39
+            },
+            {
+              "workload": "Plain chat \u00b7 C16",
+              "tokens_s": 285.66999999999996,
+              "throughput_ci95_pct": 1.3697742161662663,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c16",
+              "joules_token": 2.01911,
+              "energy_ci95_pct": 1.37
+            },
+            {
+              "workload": "Plain chat \u00b7 C32",
+              "tokens_s": 378.45666666666665,
+              "throughput_ci95_pct": 1.1645912139312253,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c32",
+              "joules_token": 1.5251400000000002,
+              "energy_ci95_pct": 1.17
+            },
+            {
+              "workload": "Plain chat \u00b7 C64",
+              "tokens_s": 549.6533333333333,
+              "throughput_ci95_pct": 0.5723079140886459,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c64",
+              "joules_token": 1.07868,
+              "energy_ci95_pct": 0.58
+            },
+            {
+              "workload": "Fixed output \u00b7 C1",
+              "tokens_s": 106.4166666666667,
+              "throughput_ci95_pct": 7.014019631686925,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c1",
+              "joules_token": 4.6665600000000005,
+              "energy_ci95_pct": 7.02
+            },
+            {
+              "workload": "Fixed output \u00b7 C4",
+              "tokens_s": 183.58333333333331,
+              "throughput_ci95_pct": 2.518652603341444,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c4",
+              "joules_token": 3.0956,
+              "energy_ci95_pct": 2.52
+            },
+            {
+              "workload": "Fixed output \u00b7 C16",
+              "tokens_s": 289.90666666666664,
+              "throughput_ci95_pct": 1.6668134988508216,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c16",
+              "joules_token": 2.00271,
+              "energy_ci95_pct": 1.67
+            },
+            {
+              "workload": "Fixed output \u00b7 C32",
+              "tokens_s": 381.5366666666667,
+              "throughput_ci95_pct": 1.5386400074518578,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c32",
+              "joules_token": 1.52672,
+              "energy_ci95_pct": 1.54
+            }
+          ],
+          "suite_results": [
+            {
+              "suite": "lineup",
+              "sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step_count": 21,
+              "requested_steps": 21,
+              "complete": true,
+              "interrupted_steps": [],
+              "failed_steps": [],
+              "left_out": {}
+            },
+            {
+              "suite": "native-bos-regression-20261230",
+              "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step_count": 5,
+              "requested_steps": 5,
+              "complete": true,
+              "interrupted_steps": [],
+              "failed_steps": [],
+              "left_out": {}
+            }
+          ],
+          "health_errors": [],
+          "health": {
+            "min_available_gib": 20.0,
+            "max_swap_growth_gib": 0.0,
+            "max_gpu_c": 80.0,
+            "max_thermal_slowdown_s": 0.0,
+            "max_power_cap_s": 0.0
+          }
+        },
+        {
+          "id": "native-bos-b2",
+          "first_token_s": 40.13,
+          "loaded_idle_watts": 166.7,
+          "completion_exit": 1,
+          "measurements": [
+            {
+              "workload": "Plain chat \u00b7 C1",
+              "tokens_s": 104.72999999999999,
+              "throughput_ci95_pct": 4.08232818995202,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c1",
+              "joules_token": 4.778,
+              "energy_ci95_pct": 4.09
+            },
+            {
+              "workload": "Plain chat \u00b7 C4",
+              "tokens_s": 180.77666666666667,
+              "throughput_ci95_pct": 2.2195875162433056,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c4",
+              "joules_token": 3.14145,
+              "energy_ci95_pct": 2.22
+            },
+            {
+              "workload": "Plain chat \u00b7 C8",
+              "tokens_s": 226.80333333333334,
+              "throughput_ci95_pct": 1.199047161486353,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c8",
+              "joules_token": 2.52818,
+              "energy_ci95_pct": 1.2
+            },
+            {
+              "workload": "Plain chat \u00b7 C16",
+              "tokens_s": 287.04,
+              "throughput_ci95_pct": 1.1229243202863335,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c16",
+              "joules_token": 2.01052,
+              "energy_ci95_pct": 1.13
+            },
+            {
+              "workload": "Plain chat \u00b7 C32",
+              "tokens_s": 382.2633333333333,
+              "throughput_ci95_pct": 1.0945791272286818,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c32",
+              "joules_token": 1.5193699999999999,
+              "energy_ci95_pct": 1.1
+            },
+            {
+              "workload": "Plain chat \u00b7 C64",
+              "tokens_s": 560.1566666666666,
+              "throughput_ci95_pct": 0.8529624437231824,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c64",
+              "joules_token": 1.06899,
+              "energy_ci95_pct": 0.86
+            },
+            {
+              "workload": "Fixed output \u00b7 C1",
+              "tokens_s": 106.35666666666664,
+              "throughput_ci95_pct": 7.000678583973733,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c1",
+              "joules_token": 4.707739999999999,
+              "energy_ci95_pct": 7.0
+            },
+            {
+              "workload": "Fixed output \u00b7 C4",
+              "tokens_s": 183.85,
+              "throughput_ci95_pct": 2.534120449565376,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c4",
+              "joules_token": 3.0867600000000004,
+              "energy_ci95_pct": 2.54
+            },
+            {
+              "workload": "Fixed output \u00b7 C16",
+              "tokens_s": 288.9866666666667,
+              "throughput_ci95_pct": 1.7367009011542487,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c16",
+              "joules_token": 2.00148,
+              "energy_ci95_pct": 1.74
+            },
+            {
+              "workload": "Fixed output \u00b7 C32",
+              "tokens_s": 380.75,
+              "throughput_ci95_pct": 1.3639930755923604,
+              "suite_sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step": "c32",
+              "joules_token": 1.52699,
+              "energy_ci95_pct": 1.37
+            }
+          ],
+          "suite_results": [
+            {
+              "suite": "lineup",
+              "sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step_count": 21,
+              "requested_steps": 21,
+              "complete": true,
+              "interrupted_steps": [],
+              "failed_steps": [
+                "stall"
+              ],
+              "left_out": {}
+            },
+            {
+              "suite": "native-bos-regression-20261230",
+              "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed",
+              "step_count": 5,
+              "requested_steps": 5,
+              "complete": true,
+              "interrupted_steps": [],
+              "failed_steps": [],
+              "left_out": {}
+            }
+          ],
+          "health_errors": [],
+          "health": {
+            "min_available_gib": 19.94,
+            "max_swap_growth_gib": 0.0,
+            "max_gpu_c": 81.0,
+            "max_thermal_slowdown_s": 0.0,
+            "max_power_cap_s": 0.0
+          }
+        }
+      ],
+      "sonar": [
+        {
+          "suite": "lineup",
+          "record": {
+            "schema": "sonar-site-record/1",
+            "engine": "dsophen",
+            "version": "fp32-bos-9g-d3660f4",
+            "released": false,
+            "seats": 128,
+            "weights": "deepseek-ai/DeepSeek-V4.1-Flash-1214@8108c1f477ea07125394e8be834696f6f9b13cfe",
+            "starts": 2,
+            "started_utc": [
+              "2026-12-31T02:09:13+00:00",
+              "2026-12-31T04:24:01+00:00"
+            ],
+            "sonar": "1.2.0",
+            "suite": {
+              "name": "lineup",
+              "sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c"
+            },
+            "machines": [
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              }
+            ],
+            "tests": {
+              "agents": {
+                "agents": "agents/1 a445dcc9"
+              },
+              "api": {
+                "api": "api/1 f281c202"
+              },
+              "check": {
+                "check": "check/1 deepseek_v41_start_token/2 e731e66d"
+              },
+              "computer": {
+                "computer": "computer/1 a08807fb"
+              },
+              "energy": {
+                "c1": "run/1 f4285ad5 power/1",
+                "c4": "run/1 e82c52e7 power/1",
+                "c8": "run/1 b9f80479 power/1",
+                "c16": "run/1 826065b9 power/1",
+                "c32": "run/1 c693456d power/1",
+                "c64": "run/1 9571e2dd power/1"
+              },
+              "mixed": {
+                "arrivals-quarter": "run/1 71ca6fde",
+                "arrivals-half": "run/1 c0abb4ed",
+                "arrivals-one": "run/1 ab9ab81d"
+              },
+              "prefill": {
+                "prefill": "prefill/1 82683df6",
+                "recall": "recall/1 c73c8e42"
+              },
+              "recall": {
+                "recall": "recall/1 c73c8e42"
+              },
+              "repeat": {
+                "repeatability": "repeatability/1 3484d43f"
+              },
+              "returning": {
+                "returning": "returning/1 d10b89da"
+              },
+              "rewrite": {
+                "rewrite": "rewrite/1 ee70ad44"
+              },
+              "score": {
+                "score": "score/1 902bd6f8"
+              },
+              "sessions": {
+                "sessions": "sessions/1 2b3103d1"
+              },
+              "startup": {
+                "startup": "startup/1"
+              },
+              "steady": {
+                "c1": "run/1 f4285ad5",
+                "c4": "run/1 e82c52e7",
+                "c8": "run/1 b9f80479",
+                "c16": "run/1 826065b9",
+                "c32": "run/1 c693456d",
+                "c64": "run/1 9571e2dd"
+              }
+            },
+            "setup": {
+              "steady": {
+                "max_tokens": 512
+              },
+              "mixed": {
+                "long_share": 0.1,
+                "long_tokens": 16384,
+                "max_tokens": 256,
+                "ttft_s": 3.0,
+                "long_ttft_s": 15.0,
+                "gap_ms": 500.0
+              },
+              "returning": {
+                "tokens": 131072,
+                "conversations": 64
+              },
+              "sessions": {
+                "levels": [
+                  32,
+                  64
+                ],
+                "tokens": 8192,
+                "turns": 3,
+                "max_tokens": 256
+              },
+              "recall": {
+                "asked": 10
+              },
+              "check": {
+                "title": "Short replies that stay whole",
+                "note": "DeepSeek's published weights sometimes break off a short reply even when they are computed exactly, so a broken reply is not a mistake by the engine. An engine with none has a guard against it. Where a server doesn't tell how likely each word was, only damage visible in the text counts, and some of it is missed."
+              },
+              "agents": {
+                "jobs": 12,
+                "together": 4,
+                "starts": 2
+              },
+              "computer": {
+                "together": 8,
+                "found": 28,
+                "tasks": 8
+              },
+              "startup": {
+                "restarted": true
+              }
+            },
+            "limits": {},
+            "metrics": {
+              "steady": {
+                "group": {
+                  "1": [
+                    104.8,
+                    104.7,
+                    104.8
+                  ],
+                  "4": [
+                    180.7,
+                    180.6,
+                    180.8
+                  ],
+                  "8": [
+                    226.2,
+                    225.6,
+                    226.8
+                  ],
+                  "16": [
+                    286.4,
+                    285.7,
+                    287.0
+                  ],
+                  "32": [
+                    380.4,
+                    378.5,
+                    382.3
+                  ],
+                  "64": [
+                    554.9,
+                    549.7,
+                    560.2
+                  ]
+                },
+                "each": {
+                  "1": [
+                    101.5,
+                    101.4,
+                    101.6
+                  ],
+                  "4": [
+                    43.3,
+                    43.1,
+                    43.4
+                  ],
+                  "8": [
+                    27.4,
+                    27.3,
+                    27.5
+                  ],
+                  "16": [
+                    17.9,
+                    17.8,
+                    17.9
+                  ],
+                  "32": [
+                    11.8,
+                    11.7,
+                    11.9
+                  ],
+                  "64": [
+                    8.6,
+                    8.5,
+                    8.6
+                  ]
+                }
+              },
+              "energy": {
+                "1": [
+                  4749.0,
+                  4731.0,
+                  4768.0
+                ],
+                "4": [
+                  3141.0,
+                  3135.0,
+                  3148.0
+                ],
+                "8": [
+                  2546.0,
+                  2544.0,
+                  2548.0
+                ],
+                "16": [
+                  2024.0,
+                  2020.0,
+                  2029.0
+                ],
+                "32": [
+                  1528.0,
+                  1527.0,
+                  1529.0
+                ],
+                "64": [
+                  1086.0,
+                  1083.0,
+                  1090.0
+                ]
+              },
+              "prefill": {
+                "8192": [
+                  10081.0,
+                  9946.0,
+                  10288.0
+                ],
+                "32768": [
+                  13798.0,
+                  13206.0,
+                  14100.0
+                ],
+                "131072": [
+                  14421.0,
+                  13964.0,
+                  14693.0
+                ],
+                "262144": [
+                  13981.0,
+                  13898.0,
+                  14063.0
+                ],
+                "524288": [
+                  12437.0,
+                  12410.0,
+                  12463.0
+                ],
+                "1000000": [
+                  8490.0,
+                  8487.0,
+                  8493.0
+                ]
+              },
+              "mixed": {
+                "first_p50_s": {
+                  "0.25": [
+                    0.07,
+                    0.07,
+                    0.07
+                  ],
+                  "0.5": [
+                    0.08,
+                    0.08,
+                    0.08
+                  ],
+                  "1": [
+                    0.12,
+                    0.12,
+                    0.12
+                  ]
+                },
+                "first_p95_s": {
+                  "0.25": [
+                    0.1,
+                    0.1,
+                    0.11
+                  ],
+                  "0.5": [
+                    0.78,
+                    0.77,
+                    0.79
+                  ],
+                  "1": [
+                    1.35,
+                    1.31,
+                    1.39
+                  ]
+                },
+                "long_first_p50_s": {
+                  "0.25": [
+                    1.22,
+                    1.2,
+                    1.24
+                  ],
+                  "0.5": [
+                    1.23,
+                    1.23,
+                    1.23
+                  ],
+                  "1": [
+                    1.32,
+                    1.29,
+                    1.34
+                  ]
+                },
+                "token_p50_ms": {
+                  "0.25": [
+                    14.0,
+                    14.0,
+                    14.0
+                  ],
+                  "0.5": [
+                    22.7,
+                    22.7,
+                    22.7
+                  ],
+                  "1": [
+                    67.7,
+                    66.9,
+                    68.4
+                  ]
+                },
+                "token_p90_ms": {
+                  "0.25": [
+                    24.8,
+                    24.7,
+                    24.8
+                  ],
+                  "0.5": [
+                    47.4,
+                    47.4,
+                    47.5
+                  ],
+                  "1": [
+                    107.7,
+                    106.0,
+                    109.5
+                  ]
+                },
+                "paused_pct": {
+                  "0.25": [
+                    13.3,
+                    12.9,
+                    13.6
+                  ],
+                  "0.5": [
+                    26.7,
+                    26.7,
+                    26.7
+                  ],
+                  "1": [
+                    77.6,
+                    77.3,
+                    77.9
+                  ]
+                },
+                "met_pct": {
+                  "0.25": [
+                    97.7,
+                    97.7,
+                    97.7
+                  ],
+                  "0.5": [
+                    88.3,
+                    88.1,
+                    88.6
+                  ],
+                  "1": [
+                    42.8,
+                    42.1,
+                    43.6
+                  ]
+                },
+                "fairness": {
+                  "0.25": [
+                    0.863,
+                    0.861,
+                    0.865
+                  ],
+                  "0.5": [
+                    0.799,
+                    0.798,
+                    0.8
+                  ],
+                  "1": [
+                    0.866,
+                    0.862,
+                    0.87
+                  ]
+                },
+                "turned_away_pct": {
+                  "0.25": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "0.5": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "1": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                }
+              },
+              "rewrite": {
+                "new": [
+                  176.6,
+                  165.3,
+                  191.5
+                ],
+                "edited": [
+                  468.1,
+                  423.8,
+                  529.2
+                ]
+              },
+              "returning": {
+                "first_s": [
+                  8.71,
+                  8.71,
+                  8.71
+                ],
+                "again_s": [
+                  8.74,
+                  8.7,
+                  8.78
+                ]
+              },
+              "sessions": {
+                "tps_32": [
+                  324.3,
+                  319.4,
+                  329.3
+                ],
+                "first_s_32": [
+                  11.6,
+                  11.34,
+                  11.87
+                ],
+                "later_s_32": [
+                  0.22,
+                  0.22,
+                  0.23
+                ],
+                "tps_64": [
+                  393.9,
+                  392.4,
+                  395.3
+                ],
+                "first_s_64": [
+                  23.71,
+                  23.15,
+                  24.27
+                ],
+                "later_s_64": [
+                  0.31,
+                  0.31,
+                  0.31
+                ]
+              },
+              "recall": {
+                "16384": 100.0,
+                "65536": 100.0,
+                "262144": 70.0,
+                "524288": 70.0,
+                "1000000": 100.0
+              },
+              "score": {
+                "mean": 1.05848,
+                "tokens": 17643,
+                "spread": 0.0
+              },
+              "check": {
+                "passed": 128,
+                "total": 128
+              },
+              "agents": {
+                "done_pct": 100.0,
+                "seconds": [
+                  10.6,
+                  10.6,
+                  10.7
+                ],
+                "bad_calls": 0,
+                "calls": 186
+              },
+              "computer": {
+                "found_pct": 100.0,
+                "done_pct": 100.0,
+                "seconds": [
+                  68.7,
+                  68.5,
+                  68.9
+                ],
+                "pictures_per_s": [
+                  0.12,
+                  0.12,
+                  0.12
+                ]
+              },
+              "repeat": {
+                "cases": 28,
+                "same": 28,
+                "unverified": 0
+              },
+              "api": {
+                "passed": 15,
+                "total": 15,
+                "failed": []
+              },
+              "startup": {
+                "listed_s": [
+                  39.8,
+                  39.5,
+                  40.0
+                ],
+                "first_token_s": [
+                  39.9,
+                  39.6,
+                  40.1
+                ]
+              }
+            },
+            "missing": {
+              "interrupt": "Repeat 3 had zero background streams spanning the long prefill. The original failed coverage result is retained; no complete interruption metric is available across both boots."
+            },
+            "continued": true,
+            "power_scope": "system",
+            "heat": {
+              "max_gpu_c": 82.0,
+              "slowed_s": 0.0
+            },
+            "qualification_exclusions": [
+              {
+                "raw_index": "runs/native-bos-b2/lineup/suite.json.gz",
+                "raw_index_sha256": "47e8cccc91d2554a62e2fd1b0f1855a2d4154a1fb5c5504d4848ec771fe9a67e",
+                "declared_missing_metrics": {
+                  "interrupt": "Repeat 3 had zero background streams spanning the long prefill. The original failed coverage result is retained; no complete interruption metric is available across both boots."
+                },
+                "reason": "Completed all steps with one interruption-coverage failure."
+              }
+            ]
+          }
+        },
+        {
+          "suite": "native-bos-regression-20261230",
+          "record": {
+            "schema": "sonar-site-record/1",
+            "engine": "dsophen",
+            "version": "fp32-bos-9g-d3660f4",
+            "released": false,
+            "seats": 128,
+            "weights": "deepseek-ai/DeepSeek-V4.1-Flash-1214@8108c1f477ea07125394e8be834696f6f9b13cfe",
+            "starts": 2,
+            "started_utc": [
+              "2026-12-31T01:41:42+00:00",
+              "2026-12-31T03:56:31+00:00"
+            ],
+            "sonar": "1.2.0",
+            "suite": {
+              "name": "native-bos-regression-20261230",
+              "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed"
+            },
+            "machines": [
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              }
+            ],
+            "tests": {
+              "energy": {
+                "c1": "run/1 a681da90 power/1",
+                "c4": "run/1 09cf54e9 power/1",
+                "c16": "run/1 986558d9 power/1",
+                "c32": "run/1 112ef081 power/1"
+              },
+              "prefill": {
+                "prefill": "prefill/1 36163d3c"
+              },
+              "repeat": {
+                "c1": "run/1 a681da90",
+                "c4": "run/1 09cf54e9",
+                "c16": "run/1 986558d9",
+                "c32": "run/1 112ef081",
+                "prefill": "prefill/1 36163d3c"
+              },
+              "startup": {
+                "startup": "startup/1"
+              },
+              "steady": {
+                "c1": "run/1 a681da90",
+                "c4": "run/1 09cf54e9",
+                "c16": "run/1 986558d9",
+                "c32": "run/1 112ef081"
+              }
+            },
+            "setup": {
+              "steady": {
+                "max_tokens": 512
+              },
+              "startup": {
+                "restarted": true
+              }
+            },
+            "limits": {},
+            "metrics": {
+              "steady": {
+                "group": {
+                  "1": [
+                    106.4,
+                    106.4,
+                    106.4
+                  ],
+                  "4": [
+                    183.7,
+                    183.6,
+                    183.8
+                  ],
+                  "16": [
+                    289.4,
+                    289.0,
+                    289.9
+                  ],
+                  "32": [
+                    381.1,
+                    380.8,
+                    381.5
+                  ]
+                },
+                "each": {
+                  "1": [
+                    101.8,
+                    101.5,
+                    102.2
+                  ],
+                  "4": [
+                    44.0,
+                    43.9,
+                    44.0
+                  ],
+                  "16": [
+                    17.7,
+                    17.6,
+                    17.8
+                  ],
+                  "32": [
+                    11.7,
+                    11.7,
+                    11.7
+                  ]
+                }
+              },
+              "energy": {
+                "1": [
+                  4687.0,
+                  4669.0,
+                  4706.0
+                ],
+                "4": [
+                  3098.0,
+                  3098.0,
+                  3098.0
+                ],
+                "16": [
+                  2014.0,
+                  2014.0,
+                  2015.0
+                ],
+                "32": [
+                  1536.0,
+                  1536.0,
+                  1536.0
+                ]
+              },
+              "prefill": {
+                "32768": [
+                  12616.0,
+                  12431.0,
+                  14050.0
+                ],
+                "262144": [
+                  14056.0,
+                  13966.0,
+                  14103.0
+                ]
+              },
+              "repeat": {
+                "cases": 450,
+                "same": 450,
+                "unverified": 0
+              },
+              "startup": {
+                "listed_s": [
+                  39.8,
+                  39.5,
+                  40.0
+                ],
+                "first_token_s": [
+                  39.9,
+                  39.6,
+                  40.1
+                ]
+              }
+            },
+            "missing": {},
+            "continued": true,
+            "power_scope": "system",
+            "heat": {
+              "max_gpu_c": 76.0,
+              "slowed_s": 0.0
+            }
+          }
+        }
+      ],
+      "source": "d3660f43bd3e0e7aff132a263f39ccafbd81bd08",
+      "profile_state": "complete_with_failed_checks"
+    },
+    {
+      "id": "fast",
+      "label": "ds41-fast \u00b7 v0.21.0 \u2020",
+      "color": "#587ba2",
+      "status": "Stress qualification interrupted; completed-step figures are descriptive",
+      "qualification": "Unmodified v0.21.0, using its verified packed weights. Successful text repeatability does not establish support for missing probability or structured-output features.",
+      "checks": [
+        "The separate live API qualification passed 14/15 cases. The JSON-schema case returned fenced text with incorrect fields.",
+        "Generated chat logprobs were requested but omitted. Raw completion requests for logprobs and top-20 prompt scoring were rejected. Only prompt_logprobs=0 was supported, so only observed-token scores were available.",
+        "Observed-token scoring returned all 65,536 requested positions without an error. This supplies neither top-k agreement nor full-vocabulary KL.",
+        "Text-only corpus: 1,280 responses, two solo sweeps and three shuffled batches of 16, with no returned-text differences. Seeded text sampling: 48 cases. Text-only cache: 306 requests, 96 actual hits through 131,072 tokens, with no text or isolation differences.",
+        "Generated token IDs were not exposed. Text equality and consistently absent logprobs do not prove tokenwise probability invariance.",
+        "The complete strict host suite did not pass. Scheduling and microsecond-budget assertions aborted runs; the later functional suites in one aborted binary remain unrun. These failures are not presented as proven algorithmic defects."
+      ],
+      "starts": [
+        {
+          "id": "fast-v021-b1",
+          "first_token_s": 37.68,
+          "loaded_idle_watts": 170.2,
+          "completion_exit": 1,
+          "measurements": [
+            {
+              "workload": "Plain chat \u00b7 C1",
+              "tokens_s": 94.66666666666667,
+              "throughput_ci95_pct": 4.358631128396834,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c1",
+              "joules_token": 6.21655,
+              "energy_ci95_pct": 4.36
+            },
+            {
+              "workload": "Plain chat \u00b7 C4",
+              "tokens_s": 172.88333333333333,
+              "throughput_ci95_pct": 2.0718322941299303,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c4",
+              "joules_token": 3.9298200000000003,
+              "energy_ci95_pct": 2.07
+            },
+            {
+              "workload": "Plain chat \u00b7 C8",
+              "tokens_s": 219.6266666666667,
+              "throughput_ci95_pct": 1.2983065244319865,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c8",
+              "joules_token": 3.10208,
+              "energy_ci95_pct": 1.3
+            },
+            {
+              "workload": "Plain chat \u00b7 C16",
+              "tokens_s": 279.56666666666666,
+              "throughput_ci95_pct": 0.6669178648092058,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c16",
+              "joules_token": 2.50781,
+              "energy_ci95_pct": 0.67
+            },
+            {
+              "workload": "Plain chat \u00b7 C32",
+              "tokens_s": 355.42999999999995,
+              "throughput_ci95_pct": 1.2220229936803635,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c32",
+              "joules_token": 1.9826700000000002,
+              "energy_ci95_pct": 1.23
+            },
+            {
+              "workload": "Plain chat \u00b7 C64",
+              "tokens_s": 481.62333333333333,
+              "throughput_ci95_pct": 1.5421736494343494,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c64",
+              "joules_token": 1.46712,
+              "energy_ci95_pct": 1.55
+            }
+          ],
+          "suite_results": [
+            {
+              "suite": "lineup",
+              "sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step_count": 20,
+              "requested_steps": 21,
+              "complete": false,
+              "interrupted_steps": [
+                "returning"
+              ],
+              "failed_steps": [],
+              "left_out": {}
+            }
+          ],
+          "health_errors": [
+            {
+              "condition": "dgx1: GPU at 78 C is within 4 C of its thermal slowdown limit",
+              "at": 1798705462.6488416
+            }
+          ],
+          "health": {
+            "min_available_gib": 20.46,
+            "max_swap_growth_gib": 0.0,
+            "max_gpu_c": 81.0,
+            "max_thermal_slowdown_s": 0.0,
+            "max_power_cap_s": 0.0
+          }
+        },
+        {
+          "id": "fast-v021-b2",
+          "first_token_s": 37.68,
+          "loaded_idle_watts": 169.2,
+          "completion_exit": 1,
+          "measurements": [
+            {
+              "workload": "Plain chat \u00b7 C1",
+              "tokens_s": 94.74666666666667,
+              "throughput_ci95_pct": 4.377790191847523,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c1",
+              "joules_token": 6.2070799999999995,
+              "energy_ci95_pct": 4.38
+            },
+            {
+              "workload": "Plain chat \u00b7 C4",
+              "tokens_s": 172.72333333333333,
+              "throughput_ci95_pct": 2.059251098365692,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c4",
+              "joules_token": 3.93751,
+              "energy_ci95_pct": 2.06
+            },
+            {
+              "workload": "Plain chat \u00b7 C8",
+              "tokens_s": 219.68,
+              "throughput_ci95_pct": 1.2508627435461226,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c8",
+              "joules_token": 3.10178,
+              "energy_ci95_pct": 1.26
+            },
+            {
+              "workload": "Plain chat \u00b7 C16",
+              "tokens_s": 279.75,
+              "throughput_ci95_pct": 0.7274133220547506,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c16",
+              "joules_token": 2.5076,
+              "energy_ci95_pct": 0.73
+            },
+            {
+              "workload": "Plain chat \u00b7 C32",
+              "tokens_s": 355.3,
+              "throughput_ci95_pct": 1.3271991213673264,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c32",
+              "joules_token": 1.98705,
+              "energy_ci95_pct": 1.33
+            },
+            {
+              "workload": "Plain chat \u00b7 C64",
+              "tokens_s": 480.97666666666663,
+              "throughput_ci95_pct": 1.7618405702906896,
+              "suite_sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step": "c64",
+              "joules_token": 1.47117,
+              "energy_ci95_pct": 1.77
+            }
+          ],
+          "suite_results": [
+            {
+              "suite": "lineup",
+              "sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c",
+              "step_count": 20,
+              "requested_steps": 21,
+              "complete": false,
+              "interrupted_steps": [
+                "returning"
+              ],
+              "failed_steps": [],
+              "left_out": {}
+            }
+          ],
+          "health_errors": [
+            {
+              "condition": "dgx1: GPU at 79 C is within 5 C of its thermal slowdown limit",
+              "at": 1798711897.7687423
+            }
+          ],
+          "health": {
+            "min_available_gib": 20.45,
+            "max_swap_growth_gib": 0.0,
+            "max_gpu_c": 80.0,
+            "max_thermal_slowdown_s": 0.0,
+            "max_power_cap_s": 0.0
+          }
+        }
+      ],
+      "sonar": [
+        {
+          "suite": "lineup",
+          "record": {
+            "schema": "sonar-site-record/1",
+            "engine": "ds41-fast",
+            "version": "v0.21.0",
+            "released": true,
+            "seats": 64,
+            "weights": "deepseek-ai/DeepSeek-V4.1-Flash-1214@8108c1f477ea07125394e8be834696f6f9b13cfe",
+            "starts": 2,
+            "started_utc": [
+              "2026-12-31T06:47:16+00:00",
+              "2026-12-31T08:35:32+00:00"
+            ],
+            "sonar": "1.2.0",
+            "suite": {
+              "name": "lineup",
+              "sha256": "491d0016cb6a923fc663b57af1514270ae7037e80b2218c184cebe1ae1152b2c"
+            },
+            "machines": [
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM018",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              },
+              {
+                "model": "NVIDIA DGX Spark",
+                "revision": "A.7",
+                "firmware": "5.36_0ACUM027",
+                "kernel": "7.0.0-1027-nvidia-64k",
+                "page_size": 65536,
+                "driver": "580.196.07",
+                "gpu": "NVIDIA GB10",
+                "os": "Ubuntu 24.04.5 LTS",
+                "dgx_os": "7.6.0",
+                "network_firmware": "28.45.4028"
+              }
+            ],
+            "tests": {
+              "agents": {
+                "agents": "agents/1 a445dcc9"
+              },
+              "api": {
+                "api": "api/1 f281c202"
+              },
+              "check": {
+                "check": "check/1 deepseek_v41_start_token/2 e731e66d"
+              },
+              "computer": {
+                "computer": "computer/1 a08807fb"
+              },
+              "energy": {
+                "c1": "run/1 f4285ad5 power/1",
+                "c4": "run/1 e82c52e7 power/1",
+                "c8": "run/1 b9f80479 power/1",
+                "c16": "run/1 826065b9 power/1",
+                "c32": "run/1 c693456d power/1",
+                "c64": "run/1 9571e2dd power/1"
+              },
+              "interrupt": {
+                "stall": "stall/1 c41517f5"
+              },
+              "mixed": {
+                "arrivals-quarter": "run/1 71ca6fde",
+                "arrivals-half": "run/1 c0abb4ed",
+                "arrivals-one": "run/1 ab9ab81d"
+              },
+              "prefill": {
+                "prefill": "prefill/1 82683df6",
+                "recall": "recall/1 c73c8e42"
+              },
+              "recall": {
+                "recall": "recall/1 c73c8e42"
+              },
+              "repeat": {
+                "repeatability": "repeatability/1 3484d43f"
+              },
+              "rewrite": {
+                "rewrite": "rewrite/1 ee70ad44"
+              },
+              "score": {
+                "score": "score/1 902bd6f8"
+              },
+              "sessions": {
+                "sessions": "sessions/1 2b3103d1"
+              },
+              "startup": {
+                "startup": "startup/1"
+              },
+              "steady": {
+                "c1": "run/1 f4285ad5",
+                "c4": "run/1 e82c52e7",
+                "c8": "run/1 b9f80479",
+                "c16": "run/1 826065b9",
+                "c32": "run/1 c693456d",
+                "c64": "run/1 9571e2dd"
+              }
+            },
+            "setup": {
+              "steady": {
+                "max_tokens": 512
+              },
+              "interrupt": {
+                "tokens": 65536,
+                "streams": 4,
+                "probes": 3
+              },
+              "mixed": {
+                "long_share": 0.1,
+                "long_tokens": 16384,
+                "max_tokens": 256,
+                "ttft_s": 3.0,
+                "long_ttft_s": 15.0,
+                "gap_ms": 500.0
+              },
+              "sessions": {
+                "levels": [
+                  32,
+                  64
+                ],
+                "tokens": 8192,
+                "turns": 3,
+                "max_tokens": 256
+              },
+              "recall": {
+                "asked": 10
+              },
+              "check": {
+                "title": "Short replies that stay whole",
+                "note": "DeepSeek's published weights sometimes break off a short reply even when they are computed exactly, so a broken reply is not a mistake by the engine. An engine with none has a guard against it. Where a server doesn't tell how likely each word was, only damage visible in the text counts, and some of it is missed."
+              },
+              "agents": {
+                "jobs": 12,
+                "together": 4,
+                "starts": 2
+              },
+              "computer": {
+                "together": 8,
+                "found": 28,
+                "tasks": 8
+              },
+              "startup": {
+                "restarted": true
+              }
+            },
+            "limits": {},
+            "metrics": {
+              "steady": {
+                "group": {
+                  "1": [
+                    94.7,
+                    94.7,
+                    94.7
+                  ],
+                  "4": [
+                    172.8,
+                    172.7,
+                    172.9
+                  ],
+                  "8": [
+                    219.7,
+                    219.6,
+                    219.7
+                  ],
+                  "16": [
+                    279.7,
+                    279.6,
+                    279.8
+                  ],
+                  "32": [
+                    355.4,
+                    355.3,
+                    355.4
+                  ],
+                  "64": [
+                    481.3,
+                    481.0,
+                    481.6
+                  ]
+                },
+                "each": {
+                  "1": [
+                    90.5,
+                    90.5,
+                    90.6
+                  ],
+                  "4": [
+                    41.5,
+                    41.4,
+                    41.5
+                  ],
+                  "8": [
+                    26.6,
+                    26.6,
+                    26.7
+                  ],
+                  "16": [
+                    17.2,
+                    17.2,
+                    17.2
+                  ],
+                  "32": [
+                    11.2,
+                    11.1,
+                    11.2
+                  ],
+                  "64": [
+                    7.6,
+                    7.6,
+                    7.6
+                  ]
+                }
+              },
+              "energy": {
+                "1": [
+                  6215.0,
+                  6213.0,
+                  6218.0
+                ],
+                "4": [
+                  3950.0,
+                  3941.0,
+                  3958.0
+                ],
+                "8": [
+                  3120.0,
+                  3120.0,
+                  3120.0
+                ],
+                "16": [
+                  2527.0,
+                  2526.0,
+                  2527.0
+                ],
+                "32": [
+                  1989.0,
+                  1987.0,
+                  1991.0
+                ],
+                "64": [
+                  1486.0,
+                  1484.0,
+                  1488.0
+                ]
+              },
+              "prefill": {
+                "8192": [
+                  10407.0,
+                  10320.0,
+                  10489.0
+                ],
+                "32768": [
+                  15474.0,
+                  15041.0,
+                  15553.0
+                ],
+                "131072": [
+                  9849.0,
+                  9774.0,
+                  16169.0
+                ],
+                "262144": [
+                  14847.0,
+                  14846.0,
+                  14847.0
+                ],
+                "524288": [
+                  14179.0,
+                  14126.0,
+                  14232.0
+                ],
+                "1000000": [
+                  12993.0,
+                  12989.0,
+                  12998.0
+                ]
+              },
+              "interrupt": {
+                "pause_before_s": [
+                  0.4,
+                  0.38,
+                  0.41
+                ],
+                "pause_s": [
+                  0.23,
+                  0.22,
+                  0.23
+                ],
+                "first_before_s": [
+                  0.36,
+                  0.35,
+                  0.37
+                ],
+                "first_s": [
+                  1.1,
+                  0.88,
+                  1.26
+                ]
+              },
+              "mixed": {
+                "first_p50_s": {
+                  "0.25": [
+                    0.08,
+                    0.08,
+                    0.08
+                  ],
+                  "0.5": [
+                    0.1,
+                    0.09,
+                    0.1
+                  ],
+                  "1": [
+                    0.17,
+                    0.17,
+                    0.17
+                  ]
+                },
+                "first_p95_s": {
+                  "0.25": [
+                    2.27,
+                    2.22,
+                    2.32
+                  ],
+                  "0.5": [
+                    1.62,
+                    1.62,
+                    1.62
+                  ],
+                  "1": [
+                    3.7,
+                    3.67,
+                    3.73
+                  ]
+                },
+                "long_first_p50_s": {
+                  "0.25": [
+                    4.21,
+                    4.12,
+                    4.31
+                  ],
+                  "0.5": [
+                    1.33,
+                    1.33,
+                    1.34
+                  ],
+                  "1": [
+                    1.44,
+                    1.43,
+                    1.45
+                  ]
+                },
+                "token_p50_ms": {
+                  "0.25": [
+                    16.6,
+                    16.6,
+                    16.6
+                  ],
+                  "0.5": [
+                    27.2,
+                    27.1,
+                    27.2
+                  ],
+                  "1": [
+                    92.6,
+                    92.5,
+                    92.6
+                  ]
+                },
+                "token_p90_ms": {
+                  "0.25": [
+                    42.9,
+                    42.5,
+                    43.3
+                  ],
+                  "0.5": [
+                    52.8,
+                    52.6,
+                    52.9
+                  ],
+                  "1": [
+                    141.8,
+                    141.2,
+                    142.4
+                  ]
+                },
+                "paused_pct": {
+                  "0.25": [
+                    16.7,
+                    16.7,
+                    16.7
+                  ],
+                  "0.5": [
+                    31.1,
+                    30.5,
+                    31.8
+                  ],
+                  "1": [
+                    85.8,
+                    85.1,
+                    86.5
+                  ]
+                },
+                "met_pct": {
+                  "0.25": [
+                    90.2,
+                    89.4,
+                    90.9
+                  ],
+                  "0.5": [
+                    83.1,
+                    82.6,
+                    83.5
+                  ],
+                  "1": [
+                    35.6,
+                    33.7,
+                    37.5
+                  ]
+                },
+                "fairness": {
+                  "0.25": [
+                    0.806,
+                    0.804,
+                    0.807
+                  ],
+                  "0.5": [
+                    0.778,
+                    0.778,
+                    0.778
+                  ],
+                  "1": [
+                    0.876,
+                    0.871,
+                    0.88
+                  ]
+                },
+                "turned_away_pct": {
+                  "0.25": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "0.5": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "1": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ]
+                }
+              },
+              "rewrite": {
+                "new": [
+                  171.7,
+                  151.2,
+                  176.3
+                ],
+                "edited": [
+                  283.0,
+                  280.0,
+                  287.7
+                ]
+              },
+              "sessions": {
+                "tps_32": [
+                  217.5,
+                  216.9,
+                  218.1
+                ],
+                "first_s_32": [
+                  17.58,
+                  17.57,
+                  17.58
+                ],
+                "later_s_32": [
+                  0.4,
+                  0.39,
+                  0.4
+                ],
+                "tps_64": [
+                  188.3,
+                  187.0,
+                  189.6
+                ],
+                "first_s_64": [
+                  37.51,
+                  37.39,
+                  37.63
+                ],
+                "later_s_64": [
+                  1.87,
+                  1.84,
+                  1.9
+                ]
+              },
+              "recall": {
+                "16384": 100.0,
+                "65536": 100.0,
+                "262144": 70.0,
+                "524288": 70.0,
+                "1000000": 100.0
+              },
+              "score": {
+                "mean": 1.056108,
+                "tokens": 17643,
+                "spread": 0.0
+              },
+              "check": {
+                "passed": 80,
+                "total": 128
+              },
+              "agents": {
+                "done_pct": 100.0,
+                "seconds": [
+                  13.2,
+                  13.2,
+                  13.3
+                ],
+                "bad_calls": 0,
+                "calls": 184
+              },
+              "computer": {
+                "found_pct": 100.0,
+                "done_pct": 100.0,
+                "seconds": [
+                  9.4,
+                  9.3,
+                  9.4
+                ],
+                "pictures_per_s": [
+                  0.52,
+                  0.52,
+                  0.52
+                ]
+              },
+              "repeat": {
+                "cases": 28,
+                "same": 28,
+                "unverified": 0
+              },
+              "api": {
+                "passed": 14,
+                "total": 15,
+                "failed": [
+                  "json_schema"
+                ]
+              },
+              "startup": {
+                "listed_s": [
+                  37.5,
+                  37.5,
+                  37.5
+                ],
+                "first_token_s": [
+                  37.7,
+                  37.7,
+                  37.7
+                ]
+              }
+            },
+            "missing": {
+              "returning": "The final cache-pressure step was interrupted by the unchanged thermal-margin guard: dgx1: GPU at 78 C is within 4 C of its thermal slowdown limit. No complete returning measurement exists for this boot."
+            },
+            "continued": true,
+            "power_scope": "system",
+            "heat": {
+              "max_gpu_c": 79.0,
+              "slowed_s": 0.0
+            },
+            "qualification_exclusions": [
+              {
+                "raw_index": "runs/fast-v021-b1/lineup/suite.json.gz",
+                "raw_index_sha256": "f864b532b796bd7d0270fab8343d55d4d71c7a4ad94ac115e53f0866f56ff9c2",
+                "declared_missing_metrics": {
+                  "returning": "The final cache-pressure step was interrupted by the unchanged thermal-margin guard: dgx1: GPU at 78 C is within 4 C of its thermal slowdown limit. No complete returning measurement exists for this boot."
+                },
+                "reason": "Guarded stress interruption; full profile unqualified. Completed-step throughput and energy remain descriptive."
+              },
+              {
+                "raw_index": "runs/fast-v021-b2/lineup/suite.json.gz",
+                "raw_index_sha256": "139f05c05cfb5012f9f02f53ae5ddccdd35a753a0a872c24219f58707c7270e3",
+                "declared_missing_metrics": {
+                  "returning": "The final cache-pressure step was interrupted by the unchanged thermal-margin guard: dgx1: GPU at 79 C is within 5 C of its thermal slowdown limit. No complete returning measurement exists for this boot."
+                },
+                "reason": "Guarded stress interruption; full profile unqualified. Completed-step throughput and energy remain descriptive."
+              }
+            ]
+          }
+        }
+      ],
+      "source": "8d356776ea2e5e7976ac6053281351bd7718d70f",
+      "profile_state": "incomplete"
+    }
+  ],
+  "downloads": [
+    {
+      "label": "Matched original-precision versus FP32 probability control",
+      "path": "runs/accumulator-control.json.gz"
+    },
+    {
+      "label": "Post-timing 524K/1M cache-invariance gate",
+      "path": "runs/post-timing/long-context/index.json.gz"
+    },
+    {
+      "label": "Frozen long-context input identities and method",
+      "path": "runs/post-timing/long-context/inputs.json.gz"
+    },
+    {
+      "label": "Separate post-timing interruption diagnostic",
+      "path": "runs/post-timing/interruption-coverage/summary.json.gz"
+    },
+    {
+      "label": "Separate interruption diagnostic samples",
+      "path": "runs/post-timing/interruption-coverage/samples.json.gz"
+    },
+    {
+      "label": "native-base-b1 \u00b7 native-bos-regression-20261230 \u00b7 canonical index",
+      "path": "runs/native-base-b1/native-bos-regression-20261230/suite.json.gz"
+    },
+    {
+      "label": "native-base-b2 \u00b7 native-bos-regression-20261230 \u00b7 canonical index",
+      "path": "runs/native-base-b2/native-bos-regression-20261230/suite.json.gz"
+    },
+    {
+      "label": "dsophen \u00b7 FP32 + nine-digit logprobs \u00b7 native-bos-regression-20261230 \u00b7 completed-step Sonar summary",
+      "path": "runs/native-base-native-bos-regression-20261230-summary.json"
+    },
+    {
+      "label": "native-bos-b1 \u00b7 lineup \u00b7 canonical index",
+      "path": "runs/native-bos-b1/lineup/suite.json.gz"
+    },
+    {
+      "label": "native-bos-b1 \u00b7 native-bos-regression-20261230 \u00b7 canonical index",
+      "path": "runs/native-bos-b1/native-bos-regression-20261230/suite.json.gz"
+    },
+    {
+      "label": "native-bos-b2 \u00b7 lineup \u00b7 canonical index",
+      "path": "runs/native-bos-b2/lineup/suite.json.gz"
+    },
+    {
+      "label": "native-bos-b2 \u00b7 native-bos-regression-20261230 \u00b7 canonical index",
+      "path": "runs/native-bos-b2/native-bos-regression-20261230/suite.json.gz"
+    },
+    {
+      "label": "dsophen \u00b7 FP32 + same-token BOS repair \u00b7 lineup \u00b7 completed-step Sonar summary",
+      "path": "runs/native-bos-lineup-summary.json"
+    },
+    {
+      "label": "dsophen \u00b7 FP32 + same-token BOS repair \u00b7 native-bos-regression-20261230 \u00b7 completed-step Sonar summary",
+      "path": "runs/native-bos-native-bos-regression-20261230-summary.json"
+    },
+    {
+      "label": "fast-v021-b1 \u00b7 lineup \u00b7 canonical index",
+      "path": "runs/fast-v021-b1/lineup/suite.json.gz"
+    },
+    {
+      "label": "fast-v021-b2 \u00b7 lineup \u00b7 canonical index",
+      "path": "runs/fast-v021-b2/lineup/suite.json.gz"
+    },
+    {
+      "label": "ds41-fast \u00b7 v0.21.0 \u00b7 lineup \u00b7 completed-step Sonar summary",
+      "path": "runs/fast-lineup-summary.json"
+    },
+    {
+      "label": "native-bos-regression-20261230 \u00b7 frozen suite definition",
+      "path": "suites/native-bos-regression-20261230-26dd4b28079a.json"
+    },
+    {
+      "label": "lineup \u00b7 frozen suite definition",
+      "path": "suites/lineup-491d0016cb6a.json"
+    }
+  ],
+  "warnings": [
+    "dsophen \u00b7 FP32 + same-token BOS repair: 1 cold-suite steps failed. Affected metrics are withheld; the failed checks and their reasons remain in the original records and qualification details.",
+    "ds41-fast \u00b7 v0.21.0 \u2020: fast-v021-b1, fast-v021-b2 did not complete stress qualification. Throughput and energy shown are observations from completed steps; the full profile is unqualified. See each boot\u2019s stop condition and the original run index."
+  ],
+  "precision_control": {
+    "positions": 65536,
+    "changed": 59518,
+    "mean_absolute": 0.06439265010908879,
+    "maximum_absolute": 2.9619675278663635,
+    "top1_changed": 3276,
+    "perplexity_change_absolute_pct": 0.03861611648047214,
+    "repeat_exact": 65536
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "schema": "sonar-site-record/1",
+  "engine": "dsophen",
+  "version": "fp32-bos-9g-d3660f4",
+  "released": false,
+  "seats": 128,
+  "weights": "deepseek-ai/DeepSeek-V4.1-Flash-1214@8108c1f477ea07125394e8be834696f6f9b13cfe",
+  "starts": 2,
+  "started_utc": [
+    "2026-12-31T01:41:42+00:00",
+    "2026-12-31T03:56:31+00:00"
+  ],
+  "sonar": "1.2.0",
+  "suite": {
+    "name": "native-bos-regression-20261230",
+    "sha256": "26dd4b28079a6f8ca6937fa7897dc63100ae73b5dd20618e2f9cdcb07e9468ed"
+  },
+  "machines": [
+    {
+      "model": "NVIDIA DGX Spark",
+      "revision": "A.7",
+      "firmware": "5.36_0ACUM018",
+      "kernel": "7.0.0-1027-nvidia-64k",
+      "page_size": 65536,
+      "driver": "580.196.07",
+      "gpu": "NVIDIA GB10",
+      "os": "Ubuntu 24.04.5 LTS",
+      "dgx_os": "7.6.0",
+      "network_firmware": "28.45.4028"
+    },
+    {
+      "model": "NVIDIA DGX Spark",
+      "revision": "A.7",
+      "firmware": "5.36_0ACUM018",
+      "kernel": "7.0.0-1027-nvidia-64k",
+      "page_size": 65536,
+      "driver": "580.196.07",
+      "gpu": "NVIDIA GB10",
+      "os": "Ubuntu 24.04.5 LTS",
+      "dgx_os": "7.6.0",
+      "network_firmware": "28.45.4028"
+    },
+    {
+      "model": "NVIDIA DGX Spark",
+      "revision": "A.7",
+      "firmware": "5.36_0ACUM027",
+      "kernel": "7.0.0-1027-nvidia-64k",
+      "page_size": 65536,
+      "driver": "580.196.07",
+      "gpu": "NVIDIA GB10",
+      "os": "Ubuntu 24.04.5 LTS",
+      "dgx_os": "7.6.0",
+      "network_firmware": "28.45.4028"
+    },
+    {
+      "model": "NVIDIA DGX Spark",
+      "revision": "A.7",
+      "firmware": "5.36_0ACUM027",
+      "kernel": "7.0.0-1027-nvidia-64k",
+      "page_size": 65536,
+      "driver": "580.196.07",
+      "gpu": "NVIDIA GB10",
+      "os": "Ubuntu 24.04.5 LTS",
+      "dgx_os": "7.6.0",
+      "network_firmware": "28.45.4028"
+    }
+  ],
+  "tests": {
+    "energy": {
+      "c1": "run/1 a681da90 power/1",
+      "c4": "run/1 09cf54e9 power/1",
+      "c16": "run/1 986558d9 power/1",
+      "c32": "run/1 112ef081 power/1"
+    },
+    "prefill": {
+      "prefill": "prefill/1 36163d3c"
+    },
+    "repeat": {
+      "c1": "run/1 a681da90",
+      "c4": "run/1 09cf54e9",
+      "c16": "run/1 986558d9",
+      "c32": "run/1 112ef081",
+      "prefill": "prefill/1 36163d3c"
+    },
+    "startup": {
+      "startup": "startup/1"
+    },
+    "steady": {
+      "c1": "run/1 a681da90",
+      "c4": "run/1 09cf54e9",
+      "c16": "run/1 986558d9",
+      "c32": "run/1 112ef081"
+    }
+  },
+  "setup": {
+    "steady": {
+      "max_tokens": 512
+    },
+    "startup": {
+      "restarted": true
+    }
+  },
+  "limits": {},
+  "metrics": {
+    "steady": {
+      "group": {
+        "1": [
+          106.4,
+          106.4,
+          106.4
+        ],
+        "4": [
+          183.7,
+          183.6,
+          183.8
+        ],
+        "16": [
+          289.4,
+          289.0,
+          289.9
+        ],
+        "32": [
+          381.1,
+          380.8,
+          381.5
+        ]
+      },
+      "each": {
+        "1": [
+          101.8,
+          101.5,
+          102.2
+        ],
+        "4": [
+          44.0,
+          43.9,
+          44.0
+        ],
+        "16": [
+          17.7,
+          17.6,
+          17.8
+        ],
+        "32": [
+          11.7,
+          11.7,
+          11.7
+        ]
+      }
+    },
+    "energy": {
+      "1": [
+        4687.0,
+        4669.0,
+        4706.0
+      ],
+      "4": [
+        3098.0,
+        3098.0,
+        3098.0
+      ],
+      "16": [
+        2014.0,
+        2014.0,
+        2015.0
+      ],
+      "32": [
+        1536.0,
+        1536.0,
+        1536.0
+      ]
+    },
+    "prefill": {
+      "32768": [
+        12616.0,
+        12431.0,
+        14050.0
+      ],
+      "262144": [
+        14056.0,
+        13966.0,
+        14103.0
+      ]
+    },
+    "repeat": {
+      "cases": 450,
+      "same": 450,
+      "unverified": 0
+    },
+    "startup": {
+      "listed_s": [
+        39.8,
+        39.5,
+        40.0
+      ],
+      "first_token_s": [
+        39.9,
+        39.6,
+        40.1
+      ]
+    }
+  },
+  "missing": {},
+  "continued": true,
+  "power_scope": "system",
+  "heat": {
+    "max_gpu_c": 76.0,
+    "slowed_s": 0.0
+  }
+}
