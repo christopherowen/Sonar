@@ -34,6 +34,8 @@ jobs:
         run: python -m sonar site versions
       - name: Build the page (released builds only)
         run: python -m sonar site build --out dist/index.html
+      - name: Copy qualification reports
+        run: cp -R site/reports dist/reports
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
