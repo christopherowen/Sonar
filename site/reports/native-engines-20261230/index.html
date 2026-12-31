@@ -15,6 +15,7 @@
 <h1>Native engines, with the checks beside the speed.</h1>
 <p id="intro">Loading recorded measurements…</p>
 <p class="notice">Experimental qualification. These records retain failed checks and coverage limits. They do not establish parity with DeepSeek’s reference arithmetic. The modified dsophen build includes FP32 accumulators, nine-digit logprobs and same-token BOS repair.</p>
+<div id="warnings"></div>
 </header>
 <section aria-labelledby="load-heading">
 <h2 id="load-heading">Throughput and energy</h2>
@@ -30,7 +31,7 @@
 <section aria-labelledby="checks-heading"><h2 id="checks-heading">Qualification and limits</h2><div id="checks"></div></section>
 <section aria-labelledby="precision-heading"><h2 id="precision-heading">Accumulator precision changes probabilities</h2><p id="precision">Loading the matched arithmetic control…</p><p>The control holds the checkpoint, supplied token prefixes, four ranks, CUDA image and nine-digit serialization constant. It compares original accumulator paths with the FP32 port. A fresh original-precision engine start reproduced every returned chosen logprob bit and top-20 entry. This control establishes a reproducible arithmetic effect; it does not rank either implementation against DeepSeek’s reference.</p></section>
 <section aria-labelledby="startup-heading"><h2 id="startup-heading">Startup and loaded idle</h2><p>Startup runs from the engine’s start command to its actual first output token. All four machines have verified new boot IDs before each measured arm. One-time BOS reference capture is included in the modified engine’s startup.</p><div class="scroll"><table><thead><tr><th>Build</th><th>First token, seconds</th><th>Loaded idle, watts across four nodes</th></tr></thead><tbody id="startup"></tbody></table></div></section>
-<section aria-labelledby="method-heading"><h2 id="method-heading">Reproduce the comparison</h2><div id="method"></div><p><a href="results.json">Download the report data</a> · <a href="manifest.json">Raw-file hashes</a></p><ul id="downloads"></ul></section>
+<section aria-labelledby="method-heading"><h2 id="method-heading">Reproduce the comparison</h2><div id="method"></div><p><a href="results.json">Download the report data</a> · <a href="manifest.json">Raw-file hashes</a> · <a href="plots/native-engines.svg">Standalone figure</a> · <a href="plots/measurements.csv">Measurement CSV</a></p><ul id="downloads"></ul></section>
 <footer><small>Measurements are tied to the source revisions, checkpoint, client and suites recorded with each run. Missing or failed observations remain missing or failed.</small></footer>
 </main>
 <script>
@@ -52,12 +53,26 @@ function render(){
 }
 fetch('results.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(value=>{
  data=value;$('#intro').textContent=data.description;
+ for(const warning of data.warnings||[])$('#warnings').append(node('p',warning,'notice'));
  const precision=data.precision_control;$('#precision').textContent=number(precision.changed)+' of '+number(precision.positions)+' chosen-token logprobs changed. Mean absolute difference: '+number(precision.mean_absolute)+' nats; maximum: '+number(precision.maximum_absolute)+' nats. The most likely token changed at '+number(precision.top1_changed)+' positions, while aggregate perplexity differed by '+number(precision.perplexity_change_absolute_pct)+'%.';
  const workloads=[...new Set(data.builds.flatMap(b=>b.starts.flatMap(s=>(s.measurements||[]).map(m=>m.workload))))];
  for(const name of workloads){const o=node('option',name);o.value=name;$('#workload').append(o)}
  for(const build of data.builds){
   const detail=node('details'),summary=node('summary',build.label+' · '+build.status);detail.append(summary,node('p',build.qualification));
   const ul=node('ul');for(const item of build.checks||[])ul.append(node('li',item));detail.append(ul,node('p','Source: '+build.source));$('#checks').append(detail);
+  detail.append(node('p','Health readings cover the whole boot arm, including its non-throughput tests.','muted'));
+  for(const start of build.starts){
+   const results=node('ul');for(const run of start.suite_results||[]){
+    const failures=run.failed_steps.length?run.failed_steps.join(', '):'none';
+    const excluded=Object.entries(run.left_out||{}).map(([step,reason])=>step+': '+reason).join('; ');
+    const interrupted=run.interrupted_steps?.length?' · unfinished: '+run.interrupted_steps.join(', '):'';
+    results.append(node('li',run.suite+' · '+run.step_count+'/'+run.requested_steps+' recorded steps · '+(run.complete?'completed':'interrupted')+' · failed: '+failures+interrupted+(excluded?' · excluded: '+excluded:'')));
+   }
+   detail.append(node('p',start.id),results);
+   for(const failure of start.health_errors||[])detail.append(node('p','Stop condition: '+failure.condition,'notice'));
+   if(start.health){const h=start.health;detail.append(node('p','Minimum available memory: '+number(h.min_available_gib)+' GiB. Maximum swap growth: '+number(h.max_swap_growth_gib)+' GiB. Maximum GPU temperature: '+number(h.max_gpu_c)+' °C. Largest per-node thermal slowdown: '+number(h.max_thermal_slowdown_s)+' s; power-limit activity: '+number(h.max_power_cap_s)+' s.'))}
+  }
+  for(const item of build.sonar||[]){const full=node('details');full.append(node('summary','All Sonar metrics · '+item.suite));const pre=node('pre',JSON.stringify(item.record,null,2));pre.style.cssText='max-height:480px;overflow:auto;white-space:pre-wrap;font-size:.8rem';full.append(pre);detail.append(full)}
   const row=node('tr');row.append(node('td',build.label),node('td',build.starts.map(s=>number(s.first_token_s)).join(' · ')),node('td',build.starts.map(s=>number(s.loaded_idle_watts)).join(' · ')));$('#startup').append(row);
  }
  for(const text of data.method||[])$('#method').append(node('p',text));
