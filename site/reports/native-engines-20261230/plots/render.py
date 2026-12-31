@@ -32,6 +32,8 @@ labels = {'native-base': 'FP32 control', 'native-bos': 'FP32 + BOS repair', 'fas
 for build in data['builds']:
     if build['profile_state'] == 'incomplete':
         labels[build['id']] += ' †'
+    elif build['profile_state'] == 'complete_with_failed_checks':
+        labels[build['id']] += ' *'
 for column, (family, title) in enumerate([
     ('Fixed output', 'Fixed inputs · forced 512-token outputs'),
     ('Plain chat', 'Plain chat · natural end of response'),
@@ -64,7 +66,8 @@ figure.suptitle('Experimental native engine qualification · four DGX Sparks', f
 digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
 figure.supxlabel('Points: boot means; bars: observed boot range, not a confidence interval.\n'
                  'Energy: four onboard whole-system sensors, excludes AC losses. Reference parity is unestablished.\n'
-                 + ('† Interrupted stress qualification; completed-step figures are descriptive. See the report.\n' if data.get('warnings') else '')
+                 + ('† Interrupted stress qualification; completed-step figures are descriptive. See the report.\n' if any(build['profile_state'] == 'incomplete' for build in data['builds']) else '')
+                 + ('* Completed with failed checks; see the report and original run records.\n' if any(build['profile_state'] == 'complete_with_failed_checks' for build in data['builds']) else '')
                  + 'Report SHA-256: '+digest, fontsize=8)
 figure.savefig(ROOT/'native-engines.svg', metadata={'Date': None, 'Description': 'Recorded native-engine throughput and energy; observed boot ranges.'})
 print('Rendered native-engines.svg and measurements.csv from recorded results.json.')

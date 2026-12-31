@@ -24,6 +24,7 @@
 <label>Workload<select id="workload"></select></label>
 <label>Measure<select id="measure"><option value="tokens_s">Output tokens / second</option><option value="joules_token">Joules / output token</option></select></label>
 </div>
+<p id="measure-note" class="muted"></p>
 <div id="bars" class="bars" aria-live="polite"></div>
 <div class="scroll"><table><thead><tr><th>Build</th><th>Boot values</th><th>Mean</th><th>Observed range</th></tr></thead><tbody id="values"></tbody></table></div>
 <p class="muted">The observed range is the spread of the measured boots. It is not a confidence interval or a guarantee about untested workloads. Fixed-output BOS overhead tests and the plain-chat lineup are shown as separate workloads.</p>
@@ -40,6 +41,7 @@ function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.
 let data;
 function render(){
  const key=$('#workload').value,measure=$('#measure').value;
+ $('#measure-note').textContent=measure==='joules_token'?'Lower is better: gross energy per output token in the steady window.':'Higher is better: output tokens per second in the steady window.';
  const rows=data.builds.map(b=>({build:b,values:b.starts.flatMap(s=>(s.measurements||[]).filter(m=>m.workload===key).map(m=>m[measure])).filter(x=>Number.isFinite(x))})).filter(r=>r.values.length);
  const max=Math.max(Number.MIN_VALUE,...rows.map(r=>r.values.reduce((a,b)=>a+b)/r.values.length));
  $('#bars').replaceChildren();$('#values').replaceChildren();
@@ -57,6 +59,7 @@ fetch('results.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).
  const precision=data.precision_control;$('#precision').textContent=number(precision.changed)+' of '+number(precision.positions)+' chosen-token logprobs changed. Mean absolute difference: '+number(precision.mean_absolute)+' nats; maximum: '+number(precision.maximum_absolute)+' nats. The most likely token changed at '+number(precision.top1_changed)+' positions, while aggregate perplexity differed by '+number(precision.perplexity_change_absolute_pct)+'%.';
  const workloads=[...new Set(data.builds.flatMap(b=>b.starts.flatMap(s=>(s.measurements||[]).map(m=>m.workload))))];
  for(const name of workloads){const o=node('option',name);o.value=name;$('#workload').append(o)}
+ if(workloads.includes('Plain chat · C1'))$('#workload').value='Plain chat · C1';
  for(const build of data.builds){
   const detail=node('details'),summary=node('summary',build.label+' · '+build.status);detail.append(summary,node('p',build.qualification));
   const ul=node('ul');for(const item of build.checks||[])ul.append(node('li',item));detail.append(ul,node('p','Source: '+build.source));$('#checks').append(detail);
